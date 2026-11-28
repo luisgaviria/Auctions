@@ -1,7 +1,7 @@
 ---
 import '../styles/login.css';
 import Layout from '../layouts/Layout.astro';
-const apiUrl = import.meta.env.VITE_API_URL;
+const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 ---
 
 <Layout title="Login" noindex={true}>
@@ -12,7 +12,7 @@ const apiUrl = import.meta.env.VITE_API_URL;
         <p class="text-secondary">Sign in to access your favorite auctions</p>
       </div>
 
-      <form class="auth-form" id="loginForm">
+      <form class="auth-form" id="loginForm" data-api-url={apiUrl}>
         <div class="form-group">
           <label class="form-label" for="email">
             <svg class="icon" aria-hidden="true"><use href="#icon-envelope"></use></svg>
@@ -62,83 +62,7 @@ const apiUrl = import.meta.env.VITE_API_URL;
   </div>
 </Layout>
 
-<script define:vars={{ apiUrl }}>
-  document.addEventListener('DOMContentLoaded', () => {
-    // Password visibility toggle
-    const togglePassword = document.querySelector('.toggle-password');
-    const passwordInput = document.querySelector('#password');
-
-    togglePassword.addEventListener('click', () => {
-      const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-      passwordInput.setAttribute('type', type);
-      const useEl = togglePassword.querySelector('use');
-      if (useEl) useEl.setAttribute('href', type === 'password' ? '#icon-eye' : '#icon-eye');
-    });
-
-    // Form submission
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const submitButton = e.target.querySelector('button[type="submit"]');
-      const originalContent = submitButton.innerHTML;
-      submitButton.disabled = true;
-      submitButton.innerHTML = '<svg class=\"icon icon--spin\" aria-hidden=\"true\"><use href=\"#icon-spinner\"></use></svg> Signing in...';
-
-      try {
-        const response = await fetch(`${apiUrl}/auth/login`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: document.getElementById('email').value,
-            password: document.getElementById('password').value,
-          }),
-          credentials: 'include',
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-          localStorage.setItem('jwt_token', data.jwt_token);
-          showToast('Successfully logged in', 'success');
-          setTimeout(() => {
-            window.location.href = '/';
-          }, 1000);
-        } else {
-          showToast(data.message || 'Login failed', 'error');
-          submitButton.disabled = false;
-          submitButton.innerHTML = originalContent;
-        }
-      } catch (error) {
-        console.error('Login error:', error);
-        showToast('Network error occurred', 'error');
-        submitButton.disabled = false;
-        submitButton.innerHTML = originalContent;
-      }
-    });
-  });
-
-  function showToast(message, type = 'info') {
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-
-    const icon = document.createElement('i');
-    icon.className = `fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}`;
-
-    toast.appendChild(icon);
-    toast.appendChild(document.createTextNode(message));
-
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-      toast.classList.add('show');
-      setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => {
-          document.body.removeChild(toast);
-        }, 300);
-      }, 3000);
-    }, 100);
-  }
+<script>
+  import { initLoginPage } from '../scripts/auth';
+  document.addEventListener('DOMContentLoaded', initLoginPage);
 </script>

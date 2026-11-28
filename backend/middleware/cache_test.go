@@ -57,4 +57,38 @@ func TestCacheMiddleware(t *testing.T) {
 			t.Error("next handler was called for a matching ETag")
 		}
 	})
+
+	t.Run("downstream ETag and body ETag trigger 304 on If-None-Match", func(t *testing.T) {
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"auctions":[]}`))
+		})
+
+		firstResp := httptest.NewRecorder()
+		CacheMiddleware(next).ServeHTTP(firstResp, httptest.NewRequest(http.MethodGet, "/auctions", nil))
+		etag := firstResp.Header().Get("ETag")
+		if firstResp.Code != http.StatusOK || etag == "" {
+			t.Fatalf("first response = %d, etag = %q", firstResp.Code, etag)
+		}
+
+		secondReq := httptest.NewRequest(http.MethodGet, "/auctions", nil)
+		secondReq.Header.Set("If-None-Match", etag)
+		secondResp := httptest.NewRecorder()
+		CacheMiddleware(next).ServeHTTP(secondResp, secondReq)
+		if secondResp.Code != http.StatusNotModified || secondResp.Body.Len() != 0 {
+			t.Errorf("second response = %d body=%q, want 304 empty", secondResp.Code, secondResp.Body.String())
+		}
+	})
+
+	t.Run("private endpoints use no-store", func(t *testing.T) {
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/favorites", nil)
+		resp := httptest.NewRecorder()
+		CacheMiddleware(next).ServeHTTP(resp, req)
+		if got := resp.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("Cache-Control = %q, want no-store", got)
+		}
+	})
 }

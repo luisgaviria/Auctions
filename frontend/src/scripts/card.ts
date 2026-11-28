@@ -1,72 +1,79 @@
 import type { AuctionCardData } from '../types/api';
+import { escapeHtml, formatSiteName, getStatusCategory, sanitizeUrl, toISODate } from './utils';
 
-export function getStatusCategory(s: string): 'active' | 'postponed' | 'muted' {
-  const lower = (s || '').toLowerCase();
-  if (lower.includes('postponed')) return 'postponed';
-  if (!s || lower === 'date tbd' || lower === 'tbd') return 'muted';
-  return 'active';
+export { formatSiteName, getStatusCategory };
+
+export interface CardRenderOptions {
+  mapTrigger?: boolean;
+  favorited?: boolean;
+  showResearchToolbar?: boolean;
 }
 
-export function formatSiteName(s: string): string {
-  if (!s) return '';
-  return s
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(/[\s_-]+/)
-    .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
+function renderResearchLink(
+  rawUrl: string | undefined,
+  modifier: string,
+  title: string,
+  label: string,
+  iconId: string
+): string {
+  const safeUrl = sanitizeUrl(rawUrl);
+  if (!safeUrl) return '';
+  const escapedUrl = escapeHtml(safeUrl);
+  const escapedTitle = escapeHtml(title);
+  return `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" class="research-btn research-btn--${modifier}" title="${escapedTitle}" aria-label="${escapedTitle}"><svg aria-hidden="true" width="14" height="14"><use href="#${iconId}"></use></svg><span>${label}</span></a>`;
 }
 
-export function createCardHTML(auction: AuctionCardData): string {
-  const date = auction.date || '—';
-  const time = auction.time || '';
-  const deposit = auction.deposit || '—';
-  const address = auction.address || 'Address not available';
-  const status = auction.status || 'On Schedule';
-  const safeLink = (auction.link || '#').replace(/"/g, '&quot;');
-  const safeAddress = address.replace(/"/g, '&quot;');
-  const statusCat = getStatusCategory(status);
-  const siteName = formatSiteName(auction.site_name || '');
+export function createCardHTML(auction: AuctionCardData, options: CardRenderOptions = {}): string {
+  const {
+    mapTrigger = true,
+    favorited = false,
+    showResearchToolbar = true,
+  } = options;
+
+  const date = escapeHtml(auction.date || '—');
+  const isoDate = escapeHtml(toISODate(auction.date || ''));
+  const time = escapeHtml(auction.time || '');
+  const deposit = escapeHtml(auction.deposit || '—');
+  const address = escapeHtml(auction.address || 'Address not available');
+  const status = escapeHtml(auction.status || 'On Schedule');
+  const safeLink = escapeHtml(sanitizeUrl(auction.link) || '#');
+  const statusCat = getStatusCategory(auction.status || '');
+  const siteName = escapeHtml(formatSiteName(auction.site_name || ''));
+
   const locationLine =
     auction.city && auction.state
-      ? `<p class="location-line">${auction.city}, ${auction.state}</p>`
+      ? `<p class="location-line">${escapeHtml(auction.city)}, ${escapeHtml(auction.state)}</p>`
       : '';
   const auctioneerHtml = siteName ? `<span class="auctioneer-label">${siteName}</span>` : '';
 
-  const safeOpen = (url: string) =>
-    `event.stopPropagation();window.open('${url.replace(/'/g, "\\'")}','_blank','noopener,noreferrer')`;
-
-  const zillowBtn = auction.zillow_url
-    ? `<button type="button" class="research-btn research-btn--zillow" title="View on Zillow" aria-label="View on Zillow" onclick="${safeOpen(auction.zillow_url)}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2L2 9.5l1.5 1L12 4.3l8.5 6.2 1.5-1L12 2zm0 3.8L4 11.5V21h6v-6h4v6h6V11.5L12 5.8z"/></svg>
-        <span>Zillow</span>
-      </button>`
-    : '';
-  const streetViewBtn = auction.street_view_url
-    ? `<button type="button" class="research-btn research-btn--streetview" title="View on Google Maps" aria-label="View on Google Maps" onclick="${safeOpen(auction.street_view_url)}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
-        <span>Maps</span>
-      </button>`
-    : '';
   const registryTarget = auction.registry_deep_link || auction.registry_url;
-  const registryBtn = registryTarget
-    ? `<button type="button" class="research-btn research-btn--registry" title="View Registry of Deeds" aria-label="View Registry of Deeds" onclick="${safeOpen(registryTarget)}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15h8v2H8zm0-4h8v2H8z"/></svg>
-        <span>Registry</span>
-      </button>`
+  const registryLabel = auction.registry_book
+    ? `Registry · Bk ${escapeHtml(auction.registry_book)}`
+    : 'Registry';
+  const registryTitle = auction.registry_book
+    ? `Registry of Deeds — Book ${auction.registry_book}, Page ${auction.registry_page ?? ''}`
+    : 'View Registry of Deeds';
+
+  const toolbarHtml = showResearchToolbar
+    ? `<div class="card-research">${[
+        renderResearchLink(auction.link, 'auction', 'View auction listing', 'Listing', 'icon-listing'),
+        renderResearchLink(auction.zillow_url, 'zillow', 'View on Zillow', 'Zillow', 'icon-zillow'),
+        renderResearchLink(auction.street_view_url, 'streetview', 'View on Google Maps', 'Maps', 'icon-maps'),
+        renderResearchLink(registryTarget, 'registry', registryTitle, registryLabel, 'icon-registry'),
+      ].join('')}</div>`
     : '';
-  const listingBtn = auction.link
-    ? `<button type="button" class="research-btn research-btn--auction" title="View auction listing" aria-label="View auction listing" onclick="${safeOpen(auction.link)}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
-        <span>Listing</span>
-      </button>`
-    : '';
-  const toolbarHtml = `<div class="card-research">${listingBtn}${zillowBtn}${streetViewBtn}${registryBtn}</div>`;
+
+  const cardClass = mapTrigger ? 'auction-card map-trigger-card' : 'auction-card';
+  const favTitle = favorited ? 'Remove from favorites' : 'Add to favorites';
+  const favIcon = favorited ? '#icon-heart' : '#icon-heart-o';
+  const safeId = escapeHtml(auction.id);
 
   return `
-    <div class="auction-card map-trigger-card"
-         data-auction-id="${auction.id}"
+    <div class="${cardClass}"
+         data-auction-id="${safeId}"
+         ${isoDate ? `data-date="${isoDate}"` : ''}
          data-link="${safeLink}"
-         aria-label="Auction: ${safeAddress}">
+         aria-label="Auction: ${address}">
       <div class="card-spotlight" aria-hidden="true"></div>
       <div class="card-inner">
         <div class="card-header">
@@ -96,12 +103,12 @@ export function createCardHTML(auction: AuctionCardData): string {
         </div>
         <div class="card-footer">
           <button class="favorite-btn"
-            data-auction-id="${auction.id}"
+            data-auction-id="${safeId}"
             data-loading="false"
-            title="Add to favorites"
-            aria-pressed="false"
-            aria-label="Add to favorites">
-            <svg class="icon" aria-hidden="true"><use href="#icon-heart-o"></use></svg>
+            title="${favTitle}"
+            aria-pressed="${String(favorited)}"
+            aria-label="${favTitle}">
+            <svg class="icon" aria-hidden="true"><use href="${favIcon}"></use></svg>
             <div class="fav-spinner"></div>
           </button>
         </div>

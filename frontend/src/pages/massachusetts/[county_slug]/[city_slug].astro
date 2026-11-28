@@ -3,6 +3,7 @@ import '../../../styles/citySlug.css';
 import Layout from '../../../layouts/Layout.astro';
 import Card from '../../../components/Card.astro';
 import Breadcrumb from '../../../components/Breadcrumb.astro';
+import { titleCase } from '../../../scripts/utils';
 import type { CityMarketResponse, CityRow } from '../../../types/api';
 
 // Pre-render the top 50 most active cities at build time.
@@ -44,9 +45,6 @@ try {
 
 // ── Derived display values ─────────────────────────────────────────────────
 // City stored in DB is UPPERCASE ("WORCESTER") — title-case for display.
-function titleCase(s: string) {
-  return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-}
 const cityDisplay   = titleCase(summary.city);
 const countyDisplay = summary.county; // already formatted by backend
 const pageTitle     = `${summary.auction_count} Upcoming Property Auction${summary.auction_count === 1 ? '' : 's'} in ${cityDisplay}, MA`;

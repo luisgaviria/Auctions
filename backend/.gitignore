@@ -3,3 +3,6 @@
 build-errors.log
 backend/tmp
 /backend/tmp
+dryrun
+geocode
+output/

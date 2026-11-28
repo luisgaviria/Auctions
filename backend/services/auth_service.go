@@ -1,16 +1,16 @@
 package services
 
 import (
+	"backendAuction/config"
+	"backendAuction/models"
 	"database/sql"
 	"encoding/json"
 	"log"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
-	"backendAuction/models"
 )
 
 type AuthService struct {
@@ -76,10 +76,14 @@ func (s *AuthService) Logout() ([]byte, int, error) {
 }
 
 func createToken(email string) (string, error) {
+	secret, err := config.LookupJWTSecret()
+	if err != nil {
+		return "", err
+	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"sub": email,
 		"exp": time.Now().Add(time.Hour * 24).Unix(),
 		"iat": time.Now().Unix(),
 	})
-	return token.SignedString([]byte(os.Getenv("JWT_SECRET")))
+	return token.SignedString([]byte(secret))
 } 

@@ -21,7 +21,7 @@ export function populateMapCards(auctionList: Auction[]): void {
     return;
   }
 
-  setContents(mapList, auctionList.map(createCardHTML).join(''));
+  setContents(mapList, auctionList.map((a) => createCardHTML(a)).join(''));
 }
 
 let carouselScrollCleanup: (() => void) | null = null;
@@ -35,22 +35,6 @@ function buildDots(_carousel: HTMLElement, track: HTMLElement, count: number): v
 
   const dots = dotsEl.querySelectorAll<HTMLElement>('.carousel-dot');
   const slides = track.querySelectorAll<HTMLElement>('.carousel-slide');
-
-  const onScroll = () => {
-    const slideWidth = track.offsetWidth + parseFloat(getComputedStyle(track).gap || '0') * 0 + 12;
-    const idx = Math.round(track.scrollLeft / slideWidth);
-    dots.forEach((d, i) => d.classList.toggle('active', i === idx));
-
-    const slide = slides[idx];
-    if (slide) {
-      const id = parseInt(slide.dataset.auctionId ?? '', 10);
-      if (!isNaN(id)) {
-        document.querySelector('.map-container')?.dispatchEvent(
-          new CustomEvent('pantomarker', { bubbles: false, detail: { id } })
-        );
-      }
-    }
-  };
 
   // Use IntersectionObserver per slide for accurate snap tracking
   const observer = new IntersectionObserver(
@@ -77,7 +61,6 @@ function buildDots(_carousel: HTMLElement, track: HTMLElement, count: number): v
   if (carouselScrollCleanup) carouselScrollCleanup();
   carouselScrollCleanup = () => {
     observer.disconnect();
-    track.removeEventListener('scroll', onScroll);
   };
 }
 
@@ -113,7 +96,7 @@ export function appendMapCards(newAuctions: Auction[]): void {
   const container = document.getElementById('map-card-list');
   if (!container) return;
   const temp = document.createElement('div');
-  temp.innerHTML = newAuctions.map(createCardHTML).join('');
+  temp.innerHTML = newAuctions.map((a) => createCardHTML(a)).join('');
   while (temp.firstElementChild) container.appendChild(temp.firstElementChild);
 }
 

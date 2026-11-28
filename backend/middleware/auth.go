@@ -1,16 +1,39 @@
 package middleware
 
 import (
+	"backendAuction/config"
 	"context"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
+type contextKey string
+
+const userEmailContextKey contextKey = "sub"
+
+// ContextWithUserEmail attaches an authenticated user's email to ctx.
+func ContextWithUserEmail(ctx context.Context, email string) context.Context {
+	return context.WithValue(ctx, userEmailContextKey, email)
+}
+
+// UserEmailFromContext extracts the authenticated user's email safely.
+func UserEmailFromContext(ctx context.Context) (string, bool) {
+	if email, ok := ctx.Value(userEmailContextKey).(string); ok && email != "" {
+		return email, true
+	}
+	return "", false
+}
+
 func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		secret, err := config.LookupJWTSecret()
+		if err != nil {
+			http.Error(w, "Server authentication misconfigured", http.StatusInternalServerError)
+			return
+		}
+
 		// Get the Authorization header
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
@@ -19,8 +42,8 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		// Check if the header starts with "Bearer "
-		bearerToken := strings.Split(authHeader, " ")
-		if len(bearerToken) != 2 {
+		bearerToken := strings.SplitN(authHeader, " ", 2)
+		if len(bearerToken) != 2 || bearerToken[0] != "Bearer" || strings.TrimSpace(bearerToken[1]) == "" {
 			http.Error(w, "Invalid authorization header format", http.StatusUnauthorized)
 			return
 		}
@@ -30,7 +53,7 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, jwt.ErrSignatureInvalid
 			}
-			return []byte(os.Getenv("JWT_SECRET")), nil
+			return []byte(secret), nil
 		})
 
 		if err != nil {
@@ -39,8 +62,12 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-			// Add user email to request context using the same key as in the token claims
-			ctx := context.WithValue(r.Context(), "sub", claims["sub"])
+			sub, ok := claims["sub"].(string)
+			if !ok || strings.TrimSpace(sub) == "" {
+				http.Error(w, "Invalid token claims", http.StatusUnauthorized)
+				return
+			}
+			ctx := ContextWithUserEmail(r.Context(), sub)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		} else {
 			http.Error(w, "Invalid token claims", http.StatusUnauthorized)

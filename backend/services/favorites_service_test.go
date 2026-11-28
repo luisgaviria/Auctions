@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"regexp"
 	"testing"
-	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
@@ -157,9 +156,7 @@ func TestFavoritesServiceGetFavorites(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(getUserIDFromEmail)).WithArgs("person@example.com").
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(23))
 		mock.ExpectQuery(regexp.QuoteMeta(getFavorites)).WithArgs(23).
-			WillReturnRows(sqlmock.NewRows([]string{
-				"id", "address", "city", "state", "time", "logo", "status", "link", "date", "deposit", "lat", "lng", "created_at", "site_name", "updated_at",
-			}).AddRow(81, "12 Main St", "Boston", "MA", "10:00 AM", "", "Active", "https://example.test", nil, nil, 0.0, 0.0, time.Now(), "test", time.Now()))
+			WillReturnRows(oneAuctionRows())
 
 		data, status, err := NewFavoritesService(db).GetFavorites("person@example.com")
 		if err != nil || status != http.StatusOK {

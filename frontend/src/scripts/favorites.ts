@@ -2,37 +2,50 @@ import { state } from './state';
 import { showToast } from './toast';
 import type { AuctionsResponse } from '../types/api';
 
-export async function checkFavoriteStatus(): Promise<void> {
+export interface FavoritesHandlerOptions {
+  getApiUrl?: () => string;
+  onToggleSuccess?: (button: HTMLButtonElement, wasFavorited: boolean, auctionId: number) => void;
+}
+
+export async function fetchFavoritesList(apiUrl: string): Promise<AuctionsResponse> {
+  const token = localStorage.getItem('jwt_token');
+  const response = await fetch(`${apiUrl}/favorites`, {
+    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
+  });
+  if (!response.ok) throw new Error('Failed to load favorites');
+  return (await response.json()) as AuctionsResponse;
+}
+
+export async function checkFavoriteStatus(apiUrl: string = state.apiUrl): Promise<void> {
   if (!localStorage.getItem('jwt_token')) return;
   try {
-    const response = await fetch(`${state.apiUrl}/favorites`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('jwt_token')}` },
-      credentials: 'include',
-    });
-    if (!response.ok) return;
-    const data = await response.json() as AuctionsResponse;
+    const data = await fetchFavoritesList(apiUrl);
     const favoriteIds = new Set<number>(data.auctions.map((auction) => auction.id));
-    document.querySelectorAll<HTMLElement>('.favorite-btn').forEach(btn => {
+    document.querySelectorAll<HTMLElement>('.favorite-btn').forEach((btn) => {
       const id = parseInt(btn.dataset.auctionId ?? '', 10);
       const useEl = btn.querySelector('use');
       if (!useEl) return;
-      if (favoriteIds.has(id)) {
-        useEl.setAttribute('href', '#icon-heart');
-      } else {
-        useEl.setAttribute('href', '#icon-heart-o');
-      }
+      const isFav = favoriteIds.has(id);
+      useEl.setAttribute('href', isFav ? '#icon-heart' : '#icon-heart-o');
+      btn.setAttribute('aria-pressed', String(isFav));
     });
-  } catch { /* silently ignore */ }
+  } catch {
+    /* silently ignore */
+  }
 }
 
-export function initFavoritesClickHandler(): void {
+export function initFavoritesClickHandler(options: FavoritesHandlerOptions = {}): void {
+  const resolveApiUrl = options.getApiUrl ?? (() => state.apiUrl);
+
   document.addEventListener('click', async (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>('.favorite-btn');
     if (!button) return;
     e.preventDefault();
     e.stopPropagation();
 
-    if (!localStorage.getItem('jwt_token')) {
+    const token = localStorage.getItem('jwt_token');
+    if (!token) {
       window.location.href = '/login';
       return;
     }
@@ -48,23 +61,27 @@ export function initFavoritesClickHandler(): void {
     try {
       button.dataset.loading = 'true';
       const endpoint = isFavorited ? 'remove' : 'add';
-      const response = await fetch(`${state.apiUrl}/favorites/${endpoint}`, {
+      const response = await fetch(`${resolveApiUrl()}/favorites/${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('jwt_token')}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ auction_id: auctionId }),
         credentials: 'include',
       });
       if (response.ok) {
-        document.querySelectorAll(`.favorite-btn[data-auction-id="${auctionId}"]`).forEach(btn => {
+        document.querySelectorAll(`.favorite-btn[data-auction-id="${auctionId}"]`).forEach((btn) => {
           const u = btn.querySelector('use');
           if (!u) return;
           u.setAttribute('href', isFavorited ? '#icon-heart-o' : '#icon-heart');
           btn.setAttribute('aria-pressed', String(!isFavorited));
         });
-        showToast(isFavorited ? 'Removed from favorites' : 'Added to favorites', isFavorited ? 'info' : 'success');
+        options.onToggleSuccess?.(button, isFavorited, auctionId);
+        showToast(
+          isFavorited ? 'Removed from favorites' : 'Added to favorites',
+          isFavorited ? 'info' : 'success'
+        );
       } else {
         showToast('Error updating favorites', 'error');
       }

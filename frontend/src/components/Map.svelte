@@ -1,6 +1,7 @@
 <script lang="ts">
   import '../styles/map.css';
   import { onMount, onDestroy } from 'svelte';
+  import { escapeHtml, formatSiteName, sanitizeUrl } from '../scripts/utils';
   import type { Auction, AuctionsResponse } from '../types/api';
   import type { Map as MapLibreMap, Marker, Popup } from 'maplibre-gl';
   // `?url` tells Vite to copy the file to the build output and give us the hashed
@@ -10,8 +11,6 @@
 
   export let auctions: Auction[] = [];
   export let apiUrl: string = '';
-
-  const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 
   let mapContainer: HTMLDivElement;
   let map: MapLibreMap | null = null;
@@ -23,14 +22,6 @@
   let hasMoved = false;
   let searching = false;
   let currentBounds: { north: number; south: number; east: number; west: number } | null = null;
-
-  function formatSiteName(s: string): string {
-    if (!s) return '';
-    return s.replace(/([a-z])([A-Z])/g, '$1 $2')
-      .split(/[\s_-]+/)
-      .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ');
-  }
 
   function validCoord(a: Auction): boolean {
     const lat = parseFloat(a.lat), lng = parseFloat(a.lng);
@@ -57,12 +48,26 @@
       const el = document.createElement('div');
       el.className = 'map-marker';
 
+      const popupLink = (rawUrl: string | undefined, cls: string, label: string) => {
+        const safe = sanitizeUrl(rawUrl);
+        return safe
+          ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer" class="popup-btn ${cls}">${label}</a>`
+          : '';
+      };
+
       const popupBtns = [
-        auction.link          && `<a href="${auction.link}"           target="_blank" rel="noopener noreferrer" class="popup-btn popup-btn--listing">Listing</a>`,
-        auction.zillow_url    && `<a href="${auction.zillow_url}"     target="_blank" rel="noopener noreferrer" class="popup-btn popup-btn--zillow">Zillow</a>`,
-        auction.street_view_url && `<a href="${auction.street_view_url}" target="_blank" rel="noopener noreferrer" class="popup-btn popup-btn--maps">Maps</a>`,
-        (auction.registry_deep_link || auction.registry_url) && `<a href="${auction.registry_deep_link || auction.registry_url}" target="_blank" rel="noopener noreferrer" class="popup-btn popup-btn--registry">Registry</a>`,
+        popupLink(auction.link, 'popup-btn--listing', 'Listing'),
+        popupLink(auction.zillow_url, 'popup-btn--zillow', 'Zillow'),
+        popupLink(auction.street_view_url, 'popup-btn--maps', 'Maps'),
+        popupLink(auction.registry_deep_link || auction.registry_url, 'popup-btn--registry', 'Registry'),
       ].filter(Boolean).join('');
+
+      const safeAddress = escapeHtml(auction.address || 'Address unavailable');
+      const safeCity = escapeHtml(auction.city);
+      const safeState = escapeHtml(auction.state);
+      const safeDate = escapeHtml(auction.date);
+      const safeDeposit = escapeHtml(auction.deposit);
+      const safeSiteName = escapeHtml(formatSiteName(auction.site_name));
 
       const popup = new mapLibrary.Popup({
         offset: 18,
@@ -71,13 +76,13 @@
         className: 'auction-popup',
       }).setHTML(`
         <div class="popup-inner">
-          <p class="popup-address">${auction.address || 'Address unavailable'}</p>
-          ${auction.city && auction.state ? `<p class="popup-location">${auction.city}, ${auction.state}</p>` : ''}
+          <p class="popup-address">${safeAddress}</p>
+          ${safeCity && safeState ? `<p class="popup-location">${safeCity}, ${safeState}</p>` : ''}
           <div class="popup-meta">
-            ${auction.date ? `<span class="popup-chip">${auction.date}</span>` : ''}
-            ${auction.deposit ? `<span class="popup-chip">${auction.deposit}</span>` : ''}
+            ${safeDate ? `<span class="popup-chip">${safeDate}</span>` : ''}
+            ${safeDeposit ? `<span class="popup-chip">${safeDeposit}</span>` : ''}
           </div>
-          ${auction.site_name ? `<p class="popup-source">${formatSiteName(auction.site_name)}</p>` : ''}
+          ${safeSiteName ? `<p class="popup-source">${safeSiteName}</p>` : ''}
           ${popupBtns ? `<div class="popup-actions">${popupBtns}</div>` : ''}
         </div>
       `);
@@ -177,7 +182,7 @@
     }
 
     // ── Initialise map ─────────────────────────────────────────────────────────
-    const maptilerKey = import.meta.env.VITE_MAPTILER_KEY;
+    const maptilerKey = import.meta.env.VITE_MAPTILER_KEY || import.meta.env.VITE_MAPTILER_API_KEY;
     const mapStyle = maptilerKey 
       ? `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${maptilerKey}`
       : {

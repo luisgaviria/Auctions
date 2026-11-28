@@ -36,7 +36,7 @@ var removeFromFavorites = `
     WHERE user_id = $1 AND auction_id = $2
     RETURNING auction_id;`
 var getFavorites = `
-    SELECT a.* FROM auctions a
+    SELECT ` + qualifiedAuctionCols("a") + ` FROM auctions a
     INNER JOIN favorites f ON f.auction_id = a.id
     WHERE f.user_id = $1;`
 
@@ -100,15 +100,14 @@ func (s *FavoritesService) GetFavorites(email string) ([]byte, int, error) {
 	defer rows.Close()
 	auctions := make([]models.AuctionJSON, 0)
 	for rows.Next() {
-		var auction models.AuctionModel
-		err := rows.Scan(&auction.Id, &auction.Address, &auction.City, &auction.State,
-			&auction.Time, &auction.Logo, &auction.Status, &auction.Link, &auction.Date,
-			&auction.Deposit, &auction.Lat, &auction.Lng, &auction.Createdat,
-			&auction.SiteName, &auction.UpdatedAt)
+		auction, err := scanAuction(rows)
 		if err != nil {
 			return nil, http.StatusInternalServerError, err
 		}
 		auctions = append(auctions, auction.ToJSON())
+	}
+	if err := rows.Err(); err != nil {
+		return nil, http.StatusInternalServerError, err
 	}
 	response := FavoritesResponse{
 		Message:  "Successfully retrieved favorites",

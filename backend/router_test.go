@@ -41,4 +41,13 @@ func TestNewRouterHealthAndCORS(t *testing.T) {
 			t.Errorf("unlisted origin was allowed: %q", got)
 		}
 	})
+
+	t.Run("POST does not receive public Cache-Control", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if got := response.Header().Get("Cache-Control"); got != "" {
+			t.Errorf("POST Cache-Control = %q, want empty", got)
+		}
+	})
 }

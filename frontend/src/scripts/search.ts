@@ -3,34 +3,25 @@ import { createCardHTML } from './card';
 import { checkFavoriteStatus } from './favorites';
 import { appendMapCards, clearMapCards } from './map-view';
 import { showToast } from './toast';
-import type { Auction, AuctionsResponse } from '../types/api';
+import { escapeHtml, filterPastAuctions } from './utils';
+import type { AuctionsResponse } from '../types/api';
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-function todayET(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-}
-
-function filterPast(list: Auction[]): Auction[] {
-  const today = todayET();
-  return list.filter(a => {
-    if (!a.date) return true;
-    const parsed = new Date(a.date);
-    if (isNaN(parsed.getTime())) return true;
-    return parsed.toLocaleDateString('en-CA') >= today;
-  });
-}
+let activeSearchController: AbortController | null = null;
 
 async function runSearch(query: string): Promise<void> {
-  if (state.loading) return;
+  activeSearchController?.abort();
+  const controller = new AbortController();
+  activeSearchController = controller;
+
   state.loading = true;
-  state.search  = query.trim();
+  state.search = query.trim();
 
   const grid = document.getElementById('auctions-grid');
-  const loadMoreBtns = ['load-more-btn', 'map-load-more-btn', 'drawer-load-more-btn']
-    .map(id => document.getElementById(id) as HTMLButtonElement | null);
+  const loadMoreBtns = ['load-more-btn', 'map-load-more-btn', 'drawer-load-more-btn'].map((id) =>
+    document.getElementById(id) as HTMLButtonElement | null
+  );
 
-  // Show skeleton while fetching.
   if (grid) grid.style.opacity = '0.4';
 
   try {
@@ -38,20 +29,22 @@ async function runSearch(query: string): Promise<void> {
       ? `${state.apiUrl}/auctions?limit=${state.LIMIT}&offset=0&search=${encodeURIComponent(state.search)}`
       : `${state.apiUrl}/auctions?limit=${state.LIMIT}&offset=0`;
 
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error('Server error');
-    const data = await res.json() as AuctionsResponse;
-    const auctions = filterPast(data.auctions);
+    const data = (await res.json()) as AuctionsResponse;
+    if (activeSearchController !== controller) return;
 
-    // Replace grid content.
+    const auctions = filterPastAuctions(data.auctions);
+
     if (grid) {
       grid.innerHTML = '';
       if (auctions.length === 0) {
+        const searchLabel = state.search ? ` for "${escapeHtml(state.search)}"` : '';
         grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
-          <p class="text-secondary">No auctions found${state.search ? ` for "${state.search}"` : ''}.</p>
+          <p class="text-secondary">No auctions found${searchLabel}.</p>
         </div>`;
       } else {
-        auctions.forEach(a => {
+        auctions.forEach((a) => {
           const tmp = document.createElement('div');
           tmp.innerHTML = createCardHTML(a).trim();
           if (tmp.firstElementChild) grid.appendChild(tmp.firstElementChild);
@@ -59,12 +52,11 @@ async function runSearch(query: string): Promise<void> {
       }
     }
 
-    // Reset pagination state.
     state.allAuctions = auctions;
-    state.offset      = auctions.length;
-    state.hasMore     = auctions.length === state.LIMIT;
+    state.offset = auctions.length;
+    state.hasMore = auctions.length === state.LIMIT;
 
-    loadMoreBtns.forEach(btn => {
+    loadMoreBtns.forEach((btn) => {
       if (btn) btn.style.display = state.hasMore ? '' : 'none';
     });
 
@@ -74,11 +66,15 @@ async function runSearch(query: string): Promise<void> {
     }
 
     await checkFavoriteStatus();
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return;
     showToast('Search failed — please try again', 'error');
   } finally {
-    state.loading = false;
-    if (grid) grid.style.opacity = '';
+    if (activeSearchController === controller) {
+      activeSearchController = null;
+      state.loading = false;
+      if (grid) grid.style.opacity = '';
+    }
   }
 }
 
@@ -86,21 +82,19 @@ export function initSearch(): void {
   const input = document.getElementById('auction-search') as HTMLInputElement | null;
   if (!input) return;
 
+  const clearBtn = document.getElementById('search-clear-btn');
+
   input.addEventListener('input', () => {
+    if (clearBtn) clearBtn.style.display = input.value ? '' : 'none';
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => runSearch(input.value), 380);
   });
 
-  // Clear button (×).
-  const clearBtn = document.getElementById('search-clear-btn');
   clearBtn?.addEventListener('click', () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
     input.value = '';
+    clearBtn.style.display = 'none';
     input.focus();
     runSearch('');
-  });
-
-  // Show/hide clear button as user types.
-  input.addEventListener('input', () => {
-    if (clearBtn) clearBtn.style.display = input.value ? '' : 'none';
   });
 }

@@ -2,6 +2,7 @@
 import '../../styles/addressSlug.css';
 import Layout from '../../layouts/Layout.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
+import { sanitizeUrl, titleCase } from '../../scripts/utils';
 import type { AuctionReport } from '../../types/api';
 
 export const prerender = false;
@@ -22,9 +23,6 @@ try {
 
 const { auction, checklist, share_url, assessor_url } = report!;
 
-function titleCase(s: string) {
-  return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-}
 const cityDisplay = titleCase(auction.city);
 const pageTitle   = `Due Diligence Report — ${titleCase(auction.address)}, ${cityDisplay}`;
 const description = `Property report for ${auction.address}, ${cityDisplay}, MA. Auction date: ${auction.date || 'TBD'}. Deposit: ${auction.deposit || 'TBD'}. Includes assessor, registry, and Zillow links.`;
@@ -46,7 +44,7 @@ for (const item of checklist) {
   grouped[item.category].push(item);
 }
 
-const effectiveRegistryUrl = (auction.registry_deep_link || auction.registry_url) ?? '';
+const effectiveRegistryUrl = sanitizeUrl(auction.registry_deep_link || auction.registry_url);
 ---
 
 <Layout title={pageTitle} description={description} canonical={`${Astro.url.origin}/report/${address_slug}`}>

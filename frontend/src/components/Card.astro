@@ -1,5 +1,7 @@
 ---
 import '../styles/card.css';
+import { formatSiteName, getStatusCategory, sanitizeUrl, toISODate } from '../scripts/utils';
+
 interface Props {
   id: number;
   link: string;
@@ -24,27 +26,10 @@ interface Props {
 const { id, link, date, time: auctionTime, address, city, state, status, deposit, siteName, logo, zillowUrl, streetViewUrl, registryUrl, registryDeepLink, registryBook, registryPage, nearbyLandmarks } =
   Astro.props;
 
-const effectiveRegistryUrl = (registryDeepLink || registryUrl) ?? '';
-
-function toISODate(str: string): string {
-  if (!str) return '';
-  try { return new Date(str).toISOString().split('T')[0]; } catch { return ''; }
-}
-
-function statusCategory(s: string): 'active' | 'postponed' | 'muted' {
-  const lower = s?.toLowerCase() ?? '';
-  if (lower.includes('postponed')) return 'postponed';
-  if (!s || lower === 'date tbd' || lower === 'tbd') return 'muted';
-  return 'active';
-}
-
-function formatSiteName(s: string): string {
-  if (!s) return '';
-  return s.replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(/[\s_-]+/)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
-}
+const safeListingUrl = sanitizeUrl(link);
+const safeZillowUrl = sanitizeUrl(zillowUrl);
+const safeStreetViewUrl = sanitizeUrl(streetViewUrl);
+const effectiveRegistryUrl = sanitizeUrl(registryDeepLink || registryUrl);
 
 // Parse deposit string like "$5,000" → 5000 for schema price field.
 function parseDeposit(raw: string): number | undefined {
@@ -71,16 +56,16 @@ const schema: Record<string, unknown> = {
   },
   ...(depositAmount !== undefined && { price: depositAmount, priceCurrency: 'USD' }),
   ...(isoDate && { availabilityStarts: isoDate }),
-  ...(link && { url: link }),
+  ...(safeListingUrl && { url: safeListingUrl }),
   ...(displayAuctioneer && { offeredBy: { '@type': 'Organization', name: displayAuctioneer } }),
 };
 
 const schemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
-const statusCat = statusCategory(status);
+const statusCat = getStatusCategory(status);
 const displayStatus = status || 'On Schedule';
 ---
 
-<div class="auction-card" data-date={toISODate(date)} data-reveal>
+<div class="auction-card" data-date={isoDate} data-reveal>
   <!-- Spotlight overlay — position driven by --mouse-x/--mouse-y via JS -->
   <div class="card-spotlight" aria-hidden="true"></div>
 
@@ -136,35 +121,35 @@ const displayStatus = status || 'On Schedule';
 
   </div>
 
-  <!-- Research toolbar: all buttons open URLs in a new tab -->
+  <!-- Research toolbar: all links open URLs in a new tab -->
   <div class="card-research">
-    {link && (
-      <button type="button" class="research-btn research-btn--auction" title="View auction listing" aria-label="View auction listing"
-        onclick={`window.open('${link}','_blank','noopener,noreferrer')`}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+    {safeListingUrl && (
+      <a href={safeListingUrl} target="_blank" rel="noopener noreferrer"
+         class="research-btn research-btn--auction" title="View auction listing" aria-label="View auction listing">
+        <svg aria-hidden="true" width="14" height="14"><use href="#icon-listing"></use></svg>
         <span>Listing</span>
-      </button>
+      </a>
     )}
-    {zillowUrl && (
-      <button type="button" class="research-btn research-btn--zillow" title="View on Zillow" aria-label="View on Zillow"
-        onclick={`window.open('${zillowUrl}','_blank','noopener,noreferrer')`}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2L2 9.5l1.5 1L12 4.3l8.5 6.2 1.5-1L12 2zm0 3.8L4 11.5V21h6v-6h4v6h6V11.5L12 5.8z"/></svg>
+    {safeZillowUrl && (
+      <a href={safeZillowUrl} target="_blank" rel="noopener noreferrer"
+         class="research-btn research-btn--zillow" title="View on Zillow" aria-label="View on Zillow">
+        <svg aria-hidden="true" width="14" height="14"><use href="#icon-zillow"></use></svg>
         <span>Zillow</span>
-      </button>
+      </a>
     )}
-    {streetViewUrl && (
-      <button type="button" class="research-btn research-btn--streetview" title="View on Google Maps" aria-label="View on Google Maps"
-        onclick={`window.open('${streetViewUrl}','_blank','noopener,noreferrer')`}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+    {safeStreetViewUrl && (
+      <a href={safeStreetViewUrl} target="_blank" rel="noopener noreferrer"
+         class="research-btn research-btn--streetview" title="View on Google Maps" aria-label="View on Google Maps">
+        <svg aria-hidden="true" width="14" height="14"><use href="#icon-maps"></use></svg>
         <span>Maps</span>
-      </button>
+      </a>
     )}
     {effectiveRegistryUrl && (
       <a href={effectiveRegistryUrl} target="_blank" rel="noopener noreferrer"
          class="research-btn research-btn--registry"
          title={registryBook ? `Registry of Deeds — Book ${registryBook}, Page ${registryPage}` : 'Registry of Deeds'}
          aria-label="Registry of Deeds">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15h8v2H8zm0-4h8v2H8z"/></svg>
+        <svg aria-hidden="true" width="14" height="14"><use href="#icon-registry"></use></svg>
         <span>Registry{registryBook ? ` · Bk ${registryBook}` : ''}</span>
       </a>
     )}

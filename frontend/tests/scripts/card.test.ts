@@ -73,7 +73,27 @@ describe('createCardHTML', () => {
       registry_url: fallbackLink,
     });
 
-    expect(html).toContain(`window.open('${deepLink}'`);
-    expect(html).not.toContain(`window.open('${fallbackLink}'`);
+    expect(html).toContain(`href="${deepLink}"`);
+    expect(html).not.toContain(`href="${fallbackLink}"`);
+  });
+
+  it('escapes HTML and rejects unsafe javascript: URLs to prevent XSS', () => {
+    const html = createCardHTML({
+      id: 99,
+      address: '<img src=x onerror=alert(1)>',
+      city: '<script>bad()</script>',
+      state: 'MA',
+      status: '<b>Active</b>',
+      site_name: '<svg/onload=alert(1)>',
+      link: 'javascript:alert(1)',
+      zillow_url: 'data:text/html,<script>alert(1)</script>',
+    });
+
+    expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<script>bad()');
+    expect(html).not.toContain('javascript:alert(1)');
+    expect(html).not.toContain('data:text/html');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).toContain('data-link="#"');
   });
 });
