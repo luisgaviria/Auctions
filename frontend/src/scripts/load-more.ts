@@ -3,21 +3,8 @@ import { createCardHTML } from './card';
 import { checkFavoriteStatus } from './favorites';
 import { appendMapCards } from './map-view';
 import { showToast } from './toast';
-import type { Auction, AuctionsResponse } from '../types/api';
-
-function todayET(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-}
-
-function filterPastAuctions(list: Auction[]): Auction[] {
-  const today = todayET();
-  return list.filter((a) => {
-    if (!a.date) return true;
-    const parsed = new Date(a.date);
-    if (isNaN(parsed.getTime())) return true;
-    return parsed.toLocaleDateString('en-CA') >= today;
-  });
-}
+import { filterPastAuctions } from './utils';
+import type { AuctionsResponse } from '../types/api';
 
 export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
   if (state.loading || !state.hasMore) return;

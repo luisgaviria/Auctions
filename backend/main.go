@@ -20,6 +20,7 @@ func main() {
 		}
 	}
 
+	_ = config.GetJWTSecret()
 	dbURL := config.GetDBURL()
 	// Log only the host so credentials are never written to Railway/stdout logs.
 	if parsed, err := url.Parse(dbURL); err == nil {

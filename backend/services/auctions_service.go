@@ -26,13 +26,47 @@ type GetAuctionsResponse struct {
 	Auctions []models.AuctionJSON `json:"auctions"`
 }
 
-// auctionCols is the explicit column list used by both queries.  Listing
+var auctionColList = []string{
+	"id", "address", "city", "state", "time", "logo", "status", "link",
+	"date", "deposit", "lat", "lng", `"createdAt"`, "site_name", "updated_at", "last_seen",
+	"zillow_url", "street_view_url", "registry_url", "assessor_pid", "registry_deep_link",
+	"registry_book", "registry_page",
+}
+
+// auctionCols is the explicit column list used by auction queries. Listing
 // columns instead of SELECT * means adding new DB columns (e.g. last_seen)
 // never breaks the scan regardless of migration order across environments.
-const auctionCols = `id, address, city, state, time, logo, status, link,
-	date, deposit, lat, lng, "createdAt", site_name, updated_at, last_seen,
-	zillow_url, street_view_url, registry_url, assessor_pid, registry_deep_link,
-	registry_book, registry_page`
+var auctionCols = strings.Join(auctionColList, ", ")
+
+func qualifiedAuctionCols(alias string) string {
+	cols := make([]string, len(auctionColList))
+	for i, col := range auctionColList {
+		cols[i] = alias + "." + col
+	}
+	return strings.Join(cols, ", ")
+}
+
+type rowScanner interface {
+	Scan(dest ...interface{}) error
+}
+
+func scanAuction(scanner rowScanner, extraDest ...interface{}) (models.AuctionModel, error) {
+	var a models.AuctionModel
+	dest := make([]interface{}, 0, 23+len(extraDest))
+	dest = append(dest,
+		&a.Id, &a.Address, &a.City, &a.State, &a.Time, &a.Logo,
+		&a.Status, &a.Link, &a.Date, &a.Deposit, &a.Lat, &a.Lng,
+		&a.Createdat, &a.SiteName, &a.UpdatedAt, &a.LastSeen,
+		&a.ZillowURL, &a.StreetViewURL, &a.RegistryURL,
+		&a.AssessorPID, &a.RegistryDeepLink,
+		&a.RegistryBook, &a.RegistryPage,
+	)
+	dest = append(dest, extraDest...)
+	if err := scanner.Scan(dest...); err != nil {
+		return models.AuctionModel{}, err
+	}
+	return a, nil
+}
 
 // selectFilteredAuctions excludes terminal/past statuses, drops past-dated rows,
 // and sorts upcoming auctions chronologically.
@@ -88,32 +122,8 @@ func (s *AuctionsService) GetAuctions(limit, offset int, search string) ([]byte,
 	}
 	defer rows.Close()
 	for rows.Next() {
-		auction := models.AuctionModel{}
-		if err := rows.Scan(
-			&auction.Id,
-			&auction.Address,
-			&auction.City,
-			&auction.State,
-			&auction.Time,
-			&auction.Logo,
-			&auction.Status,
-			&auction.Link,
-			&auction.Date,
-			&auction.Deposit,
-			&auction.Lat,
-			&auction.Lng,
-			&auction.Createdat,
-			&auction.SiteName,
-			&auction.UpdatedAt,
-			&auction.LastSeen,
-			&auction.ZillowURL,
-			&auction.StreetViewURL,
-			&auction.RegistryURL,
-			&auction.AssessorPID,
-			&auction.RegistryDeepLink,
-			&auction.RegistryBook,
-			&auction.RegistryPage,
-		); err != nil {
+		auction, err := scanAuction(rows)
+		if err != nil {
 			log.Printf("Error scanning auction: %v\n", err)
 			return nil, http.StatusInternalServerError, err
 		}
@@ -225,7 +235,7 @@ func (s *AuctionsService) GetAuctionsBySlug(countySlug, citySlug string) ([]byte
 	}
 
 	// ── 2. Auction rows ─────────────────────────────────────────────────────
-	const rowsQ = `
+	rowsQ := `
 		SELECT ` + auctionCols + `
 		FROM auctions
 		WHERE LOWER(county_slug) = $1
@@ -243,15 +253,8 @@ func (s *AuctionsService) GetAuctionsBySlug(countySlug, citySlug string) ([]byte
 
 	auctions := make([]models.AuctionJSON, 0, count)
 	for rows.Next() {
-		var a models.AuctionModel
-		if err := rows.Scan(
-			&a.Id, &a.Address, &a.City, &a.State, &a.Time, &a.Logo,
-			&a.Status, &a.Link, &a.Date, &a.Deposit, &a.Lat, &a.Lng,
-			&a.Createdat, &a.SiteName, &a.UpdatedAt, &a.LastSeen,
-			&a.ZillowURL, &a.StreetViewURL, &a.RegistryURL,
-			&a.AssessorPID, &a.RegistryDeepLink,
-			&a.RegistryBook, &a.RegistryPage,
-		); err != nil {
+		a, err := scanAuction(rows)
+		if err != nil {
 			log.Printf("[slug] scan error: %v", err)
 			return nil, http.StatusInternalServerError, err
 		}
@@ -358,7 +361,7 @@ func (s *AuctionsService) GetAuctionReport(addressSlug string) ([]byte, int, err
 
 	// Fetch the auction row.  address_slug is not unique (two auctioneers can
 	// list the same property) so we take the first active result.
-	const q = `
+	q := `
 		SELECT ` + auctionCols + `, COALESCE(address_slug, '') AS address_slug
 		FROM auctions
 		WHERE address_slug = $1
@@ -368,17 +371,8 @@ func (s *AuctionsService) GetAuctionReport(addressSlug string) ([]byte, int, err
 
 	log.Printf("[report] query address_slug=%q", addressSlug)
 
-	var a models.AuctionModel
 	var scannedSlug string
-	err := s.DB.QueryRow(q, addressSlug).Scan(
-		&a.Id, &a.Address, &a.City, &a.State, &a.Time, &a.Logo,
-		&a.Status, &a.Link, &a.Date, &a.Deposit, &a.Lat, &a.Lng,
-		&a.Createdat, &a.SiteName, &a.UpdatedAt, &a.LastSeen,
-		&a.ZillowURL, &a.StreetViewURL, &a.RegistryURL,
-		&a.AssessorPID, &a.RegistryDeepLink,
-		&a.RegistryBook, &a.RegistryPage,
-		&scannedSlug,
-	)
+	a, err := scanAuction(s.DB.QueryRow(q, addressSlug), &scannedSlug)
 	if err == sql.ErrNoRows {
 		log.Printf("[report] 404 address_slug=%q", addressSlug)
 		return nil, http.StatusNotFound, fmt.Errorf("no report found for %q", addressSlug)
@@ -474,32 +468,8 @@ func (s *AuctionsService) GetAuctionsInBounds(south, north, west, east float64) 
 	}
 	defer rows.Close()
 	for rows.Next() {
-		auction := models.AuctionModel{}
-		if err := rows.Scan(
-			&auction.Id,
-			&auction.Address,
-			&auction.City,
-			&auction.State,
-			&auction.Time,
-			&auction.Logo,
-			&auction.Status,
-			&auction.Link,
-			&auction.Date,
-			&auction.Deposit,
-			&auction.Lat,
-			&auction.Lng,
-			&auction.Createdat,
-			&auction.SiteName,
-			&auction.UpdatedAt,
-			&auction.LastSeen,
-			&auction.ZillowURL,
-			&auction.StreetViewURL,
-			&auction.RegistryURL,
-			&auction.AssessorPID,
-			&auction.RegistryDeepLink,
-			&auction.RegistryBook,
-			&auction.RegistryPage,
-		); err != nil {
+		auction, err := scanAuction(rows)
+		if err != nil {
 			log.Printf("Error scanning auction (bbox): %v\n", err)
 			return nil, http.StatusInternalServerError, err
 		}

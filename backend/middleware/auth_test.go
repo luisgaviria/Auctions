@@ -40,8 +40,8 @@ func TestAuthMiddleware(t *testing.T) {
 			nextCalled := false
 			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				nextCalled = true
-				if got := r.Context().Value("sub"); got != "user@example.com" {
-					t.Errorf("context sub = %v, want user@example.com", got)
+				if got, ok := UserEmailFromContext(r.Context()); !ok || got != "user@example.com" {
+					t.Errorf("UserEmailFromContext = (%q, %t), want (user@example.com, true)", got, ok)
 				}
 				w.WriteHeader(http.StatusNoContent)
 			})

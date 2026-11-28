@@ -1,5 +1,4 @@
 import { defineConfig, fontProviders } from 'astro/config';
-import react from '@astrojs/react';
 import svelte from '@astrojs/svelte';
 import vercel from '@astrojs/vercel';
 
@@ -7,7 +6,7 @@ export default defineConfig({
   site: 'https://auctionandcompany.com',
   adapter: vercel(),
   output: 'server',
-  integrations: [react(), svelte()],
+  integrations: [svelte()],
   build: {
     // Inline all CSS into <style> tags in the HTML, eliminating the two
     // separate CSS requests (~3.2 KiB + ~3.4 KiB) from the critical path.

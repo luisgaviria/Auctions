@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"log"
 	"os"
 	"strings"
@@ -55,11 +56,25 @@ func GetPort() string {
 	return port
 }
 
+// LookupJWTSecret returns the JWT secret from the environment or an error if unset.
+func LookupJWTSecret() (string, error) {
+	secret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	if secret == "" {
+		return "", errors.New("JWT_SECRET is not set in the environment")
+	}
+	return secret, nil
+}
+
 // GetJWTSecret returns the JWT secret from environment variables or logs a fatal error if not set.
 func GetJWTSecret() string {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		log.Fatal("JWT_SECRET is not set in the environment")
+	secret, err := LookupJWTSecret()
+	if err != nil {
+		log.Fatal(err)
 	}
 	return secret
-} 
+}
+
+// LookupScrapeSecret returns the admin secret protecting POST /scraping/start.
+func LookupScrapeSecret() string {
+	return strings.TrimSpace(os.Getenv("SCRAPE_SECRET"))
+}
