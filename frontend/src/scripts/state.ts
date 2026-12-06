@@ -11,6 +11,7 @@ export interface PageState {
   mapViewInitialised: boolean;
   currentMapAuctions: Auction[] | null;
   search: string;
+  favoriteIds: Set<number> | null;
 }
 
 export const state: PageState = {
@@ -24,6 +25,7 @@ export const state: PageState = {
   mapViewInitialised: false,
   currentMapAuctions: null,
   search: '',
+  favoriteIds: null,
 };
 
 /** Hydrates state from the hidden #page-config element written by index.astro. */

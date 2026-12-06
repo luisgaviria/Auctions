@@ -59,6 +59,18 @@ func TestFavoritesServiceAddFavorite(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 			wantError:  true,
 		},
+		{
+			name: "already favorited",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(regexp.QuoteMeta(getUserIDFromEmail)).WithArgs("person@example.com").
+					WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(23))
+				mock.ExpectQuery(`SELECT EXISTS\(SELECT 1 FROM auctions WHERE id = \$1\)`).WithArgs(81).
+					WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+				mock.ExpectQuery(regexp.QuoteMeta(addToFavorites)).WithArgs(23, 81).
+					WillReturnError(sql.ErrNoRows)
+			},
+			wantStatus: http.StatusOK,
+		},
 	}
 
 	for _, tt := range tests {

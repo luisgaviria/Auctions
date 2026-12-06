@@ -51,6 +51,14 @@
     gap: var(--spacing-lg);
   }
 
+  .market-auction-cards {
+    display: contents;
+  }
+
+  .market-auction-cards[hidden] {
+    display: none !important;
+  }
+
   .empty-state {
     text-align: center;
     padding: var(--spacing-2xl);

@@ -49,6 +49,43 @@
   box-shadow: 0 16px 48px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
 }
 
+.auction-card-skeleton {
+  min-height: 270px;
+  pointer-events: none;
+}
+
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-border) 55%, transparent) 25%,
+    color-mix(in srgb, var(--color-text-muted) 14%, transparent) 50%,
+    color-mix(in srgb, var(--color-border) 55%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.25s ease-in-out infinite;
+}
+
+.skeleton-status { width: 84px; height: 12px; }
+.skeleton-site { width: 72px; height: 10px; }
+.skeleton-address { width: 78%; height: 18px; }
+.skeleton-location { width: 48%; height: 12px; }
+.skeleton-data { width: 72%; height: 13px; }
+.skeleton-label { width: 52%; height: 9px; }
+.skeleton-research { height: 24px; }
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 /* ── Spotlight glow ── */
 .auction-card .card-spotlight {
   display: block;
@@ -277,15 +314,17 @@
   position: absolute;
   width: 0.875rem;
   height: 0.875rem;
-  border: 1.5px solid var(--color-border);
-  border-radius: 50%;
-  border-top-color: var(--color-accent);
-  animation: fav-spin 0.6s linear infinite;
+  border-radius: 3px;
+  background: var(--color-border);
+  animation: fav-pulse 1s ease-in-out infinite;
 }
 
 .auction-card .favorite-btn[data-loading='true'] .fav-spinner { display: block; }
 
-@keyframes fav-spin { to { transform: rotate(360deg); } }
+@keyframes fav-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
 
 /* ── Research toolbar — sits outside card-inner, pinned to card bottom ── */
 .auction-card .card-research {

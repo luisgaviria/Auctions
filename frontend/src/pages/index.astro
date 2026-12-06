@@ -131,7 +131,7 @@ const hasMore = auctions.length === LIMIT;
   import { initSearch } from '../scripts/search';
   import { purgeStaleCardsInDOM } from '../scripts/utils';
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('astro:page-load', () => {
     purgeStaleCardsInDOM();
     initSearch();
   });

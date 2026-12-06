@@ -96,3 +96,36 @@ export function purgeStaleCardsInDOM(root: ParentNode = document): void {
     }
   });
 }
+
+export function createAuctionSkeletonHTML(count = 3): string {
+  return Array.from({ length: count }, () => `
+    <div class="auction-card auction-card-skeleton" data-auction-skeleton aria-hidden="true">
+      <div class="card-inner">
+        <div class="card-header">
+          <span class="skeleton skeleton-status"></span>
+          <span class="skeleton skeleton-site"></span>
+        </div>
+        <div class="card-address-block">
+          <span class="skeleton skeleton-address"></span>
+          <span class="skeleton skeleton-location"></span>
+        </div>
+        <div class="card-data-row">
+          <div class="data-cell">
+            <span class="skeleton skeleton-data"></span>
+            <span class="skeleton skeleton-label"></span>
+          </div>
+          <div class="data-cell">
+            <span class="skeleton skeleton-data"></span>
+            <span class="skeleton skeleton-label"></span>
+          </div>
+          <div class="data-cell">
+            <span class="skeleton skeleton-data"></span>
+            <span class="skeleton skeleton-label"></span>
+          </div>
+        </div>
+      </div>
+      <div class="card-research">
+        ${'<span class="skeleton skeleton-research"></span>'.repeat(4)}
+      </div>
+    </div>`).join('');
+}

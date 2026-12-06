@@ -1,11 +1,11 @@
 package services
 
 import (
+	"backendAuction/models"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"backendAuction/models"
 )
 
 type FavoritesService struct {
@@ -57,6 +57,13 @@ func (s *FavoritesService) AddFavorite(email string, req *FavoriteRequest) ([]by
 	var addedAuctionID int
 	err = s.DB.QueryRow(addToFavorites, userID, req.AuctionID).Scan(&addedAuctionID)
 	if err != nil {
+		if err == sql.ErrNoRows {
+			resp, _ := json.Marshal(map[string]interface{}{
+				"message":    "Added to favorites",
+				"auction_id": req.AuctionID,
+			})
+			return resp, http.StatusOK, nil
+		}
 		return nil, http.StatusInternalServerError, err
 	}
 	resp, _ := json.Marshal(map[string]interface{}{
@@ -115,4 +122,4 @@ func (s *FavoritesService) GetFavorites(email string) ([]byte, int, error) {
 	}
 	resp, _ := json.Marshal(response)
 	return resp, http.StatusOK, nil
-} 
+}

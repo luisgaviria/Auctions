@@ -1,4 +1,5 @@
 ---
+import '../styles/card.css';
 import '../styles/favorites.css';
 import Layout from '../layouts/Layout.astro';
 
@@ -17,12 +18,31 @@ const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
       </header>
 
       <div class="card-grid" id="favorites-container">
-        <div class="empty-state">
-          <svg class="icon" aria-hidden="true"><use href="#icon-heart-o"></use></svg>
-          <h2>No favorites yet</h2>
-          <p>Mark auctions as favorites to track them here.</p>
-          <a href="/" class="btn btn-primary">Browse Auctions</a>
-        </div>
+        {Array.from({ length: 6 }, () => (
+          <div class="auction-card auction-card-skeleton" data-auction-skeleton aria-hidden="true">
+            <div class="card-inner">
+              <div class="card-header">
+                <span class="skeleton skeleton-status"></span>
+                <span class="skeleton skeleton-site"></span>
+              </div>
+              <div class="card-address-block">
+                <span class="skeleton skeleton-address"></span>
+                <span class="skeleton skeleton-location"></span>
+              </div>
+              <div class="card-data-row">
+                {[0, 1, 2].map(() => (
+                  <div class="data-cell">
+                    <span class="skeleton skeleton-data"></span>
+                    <span class="skeleton skeleton-label"></span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div class="card-research">
+              {[0, 1, 2, 3].map(() => <span class="skeleton skeleton-research"></span>)}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   </div>

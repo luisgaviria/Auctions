@@ -1,5 +1,5 @@
-import '../styles/card.css';
 import { createCardHTML } from './card';
+import { createAuctionSkeletonHTML } from './utils';
 import { fetchFavoritesList, initFavoritesClickHandler } from './favorites';
 
 /** Reads apiUrl from the hidden #favorites-config element. */
@@ -28,10 +28,7 @@ async function loadFavorites(): Promise<void> {
   if (!container) return;
 
   container.innerHTML = `
-    <div class="loading-state">
-      <div class="page-spinner"></div>
-      <p>Loading favorites…</p>
-    </div>`;
+    ${createAuctionSkeletonHTML(6)}`;
 
   try {
     const data = await fetchFavoritesList(getApiUrl());
@@ -58,7 +55,11 @@ async function loadFavorites(): Promise<void> {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function initializeFavoritesPage(): void {
+  const container = document.getElementById('favorites-container');
+  if (!container || container.dataset.initialized === 'true') return;
+  container.dataset.initialized = 'true';
+
   initFavoritesClickHandler({
     getApiUrl,
     onToggleSuccess: (button, wasFavorited) => {
@@ -71,4 +72,12 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   });
   loadFavorites();
-});
+}
+
+document.addEventListener('astro:page-load', initializeFavoritesPage);
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeFavoritesPage, { once: true });
+} else {
+  initializeFavoritesPage();
+}

@@ -1,15 +1,17 @@
 import { initState, state } from './state';
-import { checkFavoriteStatus, initFavoritesClickHandler } from './favorites';
+import { checkFavoriteStatus, getFavoriteIds, initFavoritesClickHandler } from './favorites';
 import { loadMore } from './load-more';
 import { initDrawer } from './drawer';
 import { populateMapCards, setView, showMarkerCarousel, hideMarkerCarousel } from './map-view';
 import type { Auction, AuctionResultsChangedDetail, MarkerClickDetail } from '../types/api';
+import { createCardHTML } from './card';
 
-// Hydrate shared state from the hidden #page-config element before anything else.
-initState();
+let sharedInteractionsInitialized = false;
 
-document.addEventListener('DOMContentLoaded', () => {
-  checkFavoriteStatus();
+async function initializeHomePage(): Promise<void> {
+  if (!document.getElementById('page-config')) return;
+
+  initState();
   initFavoritesClickHandler();
   initDrawer();
 
@@ -21,21 +23,44 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('view-toggle-btn')
     ?.addEventListener('click', () => setView(!state.isMapView));
 
-  if (state.isMapView) populateMapCards(state.allAuctions);
+  const favoriteIds = await checkFavoriteStatus();
+  const grid = document.getElementById('auctions-grid');
+  if (grid) {
+    if (state.allAuctions.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-search"></i>
+          <h2>No auctions available</h2>
+          <p>There are currently no auctions listed. Please check back later.</p>
+        </div>`;
+    } else {
+      grid.innerHTML = state.allAuctions
+        .map((auction) => createCardHTML(auction, {
+          favorited: favoriteIds?.has(auction.id) ?? false,
+        }))
+        .join('');
+    }
+  }
 
-  // Card click → fly map to marker.
-  document.addEventListener('click', (e) => {
-    const card = (e.target as Element).closest<HTMLElement>('.map-trigger-card');
-    if (!card) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if ((e.target as Element).closest('.favorite-btn, .research-btn')) return;
-    const id = parseInt(card.dataset.auctionId ?? '', 10);
-    if (isNaN(id)) return;
-    document.querySelector('.map-container')?.dispatchEvent(
-      new CustomEvent('flytomarker', { bubbles: false, detail: { id } })
-    );
-  });
+  if (state.isMapView) populateMapCards(state.allAuctions, favoriteIds);
+
+  if (!sharedInteractionsInitialized) {
+    sharedInteractionsInitialized = true;
+
+    // Card click → fly map to marker.
+    document.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      const card = target.closest<HTMLElement>('.map-trigger-card');
+      if (!card) return;
+      if (target.closest('.favorite-btn, .research-btn')) return;
+      const id = parseInt(card.dataset.auctionId ?? '', 10);
+      if (isNaN(id)) return;
+      document.querySelector('.map-container')?.dispatchEvent(
+        new CustomEvent('flytomarker', { bubbles: false, detail: { id } })
+      );
+    });
+  }
 
   // Marker click → mobile: show carousel; desktop: scroll & highlight sidebar card.
   document.getElementById('split-right')?.addEventListener('markerclick', (e: Event) => {
@@ -64,13 +89,21 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('split-right')?.addEventListener('closemarkercarousel', hideMarkerCarousel);
 
   // Bbox search results → refresh sidebar cards.
-  document.getElementById('split-right')?.addEventListener('auctionresultschange', (e: Event) => {
+  document.getElementById('split-right')?.addEventListener('auctionresultschange', async (e: Event) => {
     const detail = (e as CustomEvent<AuctionResultsChangedDetail>).detail;
     const newAuctions: Auction[] = detail?.auctions ?? [];
     state.currentMapAuctions = newAuctions;
-    populateMapCards(newAuctions);
-    checkFavoriteStatus();
+    const favoriteIds = await getFavoriteIds();
+    populateMapCards(newAuctions, favoriteIds);
     const mapBtn = document.getElementById('map-load-more-btn');
     if (mapBtn) mapBtn.style.display = 'none';
   });
-});
+}
+
+document.addEventListener('astro:page-load', initializeHomePage);
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => void initializeHomePage(), { once: true });
+} else {
+  void initializeHomePage();
+}

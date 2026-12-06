@@ -60,6 +60,7 @@ const crumbs = [
 ---
 
 <Layout title={pageTitle} description={description}>
+  <div id="market-config" data-api-url={apiUrl} hidden />
   <div class="city-page">
     <div class="container">
 
@@ -93,28 +94,55 @@ const crumbs = [
           <p>No active auctions in {cityDisplay} right now. <a href="/">Browse all auctions</a>.</p>
         </div>
       ) : (
-        <div class="card-grid">
-          {auctions.map((a) => (
-            <Card
-              id={a.id}
-              link={a.link}
-              date={a.date}
-              time={a.time}
-              address={a.address}
-              city={a.city}
-              state={a.state}
-              status={a.status}
-              deposit={a.deposit}
-              siteName={a.site_name}
-              logo={a.logo}
-              zillowUrl={a.zillow_url}
-              streetViewUrl={a.street_view_url}
-              registryUrl={a.registry_url}
-              registryDeepLink={a.registry_deep_link}
-              registryBook={a.registry_book}
-              registryPage={a.registry_page}
-            />
+        <div class="card-grid" id="market-auction-grid">
+          {Array.from({ length: Math.min(auctions.length, 6) }, () => (
+            <div class="auction-card auction-card-skeleton" data-auction-skeleton aria-hidden="true">
+              <div class="card-inner">
+                <div class="card-header">
+                  <span class="skeleton skeleton-status"></span>
+                  <span class="skeleton skeleton-site"></span>
+                </div>
+                <div class="card-address-block">
+                  <span class="skeleton skeleton-address"></span>
+                  <span class="skeleton skeleton-location"></span>
+                </div>
+                <div class="card-data-row">
+                  {[0, 1, 2].map(() => (
+                    <div class="data-cell">
+                      <span class="skeleton skeleton-data"></span>
+                      <span class="skeleton skeleton-label"></span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div class="card-research">
+                {[0, 1, 2, 3].map(() => <span class="skeleton skeleton-research"></span>)}
+              </div>
+            </div>
           ))}
+          <div id="market-auction-cards" class="market-auction-cards" hidden>
+            {auctions.map((a) => (
+              <Card
+                id={a.id}
+                link={a.link}
+                date={a.date}
+                time={a.time}
+                address={a.address}
+                city={a.city}
+                state={a.state}
+                status={a.status}
+                deposit={a.deposit}
+                siteName={a.site_name}
+                logo={a.logo}
+                zillowUrl={a.zillow_url}
+                streetViewUrl={a.street_view_url}
+                registryUrl={a.registry_url}
+                registryDeepLink={a.registry_deep_link}
+                registryBook={a.registry_book}
+                registryPage={a.registry_page}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -139,4 +167,31 @@ const crumbs = [
   </div>
 </Layout>
 
+<script>
+  import { checkFavoriteStatus, initFavoritesClickHandler } from '../../../scripts/favorites';
+
+  function initializeMarketFavorites(): void {
+    const config = document.getElementById('market-config');
+    if (!config || config.dataset.favoritesInitialized === 'true') return;
+    config.dataset.favoritesInitialized = 'true';
+
+    const apiUrl = config.dataset.apiUrl ?? '';
+    initFavoritesClickHandler({ getApiUrl: () => apiUrl });
+    void checkFavoriteStatus(apiUrl).finally(() => {
+      const cardGrid = document.getElementById('market-auction-grid');
+      const cards = document.getElementById('market-auction-cards');
+      if (!cardGrid || !cards) return;
+      cardGrid.querySelectorAll('[data-auction-skeleton]').forEach((skeleton) => skeleton.remove());
+      cards.hidden = false;
+    });
+  }
+
+  document.addEventListener('astro:page-load', initializeMarketFavorites);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeMarketFavorites, { once: true });
+  } else {
+    initializeMarketFavorites();
+  }
+</script>
 

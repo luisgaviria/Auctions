@@ -7,6 +7,10 @@ export interface FavoritesHandlerOptions {
   onToggleSuccess?: (button: HTMLButtonElement, wasFavorited: boolean, auctionId: number) => void;
 }
 
+let clickHandlerInitialized = false;
+let resolveApiUrl = (): string => state.apiUrl;
+let onToggleSuccess: FavoritesHandlerOptions['onToggleSuccess'];
+
 export async function fetchFavoritesList(apiUrl: string): Promise<AuctionsResponse> {
   const token = localStorage.getItem('jwt_token');
   const response = await fetch(`${apiUrl}/favorites`, {
@@ -17,12 +21,29 @@ export async function fetchFavoritesList(apiUrl: string): Promise<AuctionsRespon
   return (await response.json()) as AuctionsResponse;
 }
 
-export async function checkFavoriteStatus(apiUrl: string = state.apiUrl): Promise<void> {
-  if (!localStorage.getItem('jwt_token')) return;
+export async function getFavoriteIds(apiUrl: string = state.apiUrl): Promise<Set<number> | null> {
+  if (!localStorage.getItem('jwt_token')) return null;
+  try {
+    const data = await fetchFavoritesList(apiUrl);
+    state.favoriteIds = new Set<number>(data.auctions.map((auction) => auction.id));
+    return state.favoriteIds;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkFavoriteStatus(apiUrl: string = state.apiUrl): Promise<Set<number> | null> {
+  if (!localStorage.getItem('jwt_token')) return null;
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.favorite-btn'));
+  buttons.forEach((button) => {
+    button.dataset.loading = 'true';
+  });
+
   try {
     const data = await fetchFavoritesList(apiUrl);
     const favoriteIds = new Set<number>(data.auctions.map((auction) => auction.id));
-    document.querySelectorAll<HTMLElement>('.favorite-btn').forEach((btn) => {
+    state.favoriteIds = favoriteIds;
+    buttons.forEach((btn) => {
       const id = parseInt(btn.dataset.auctionId ?? '', 10);
       const useEl = btn.querySelector('use');
       if (!useEl) return;
@@ -30,13 +51,27 @@ export async function checkFavoriteStatus(apiUrl: string = state.apiUrl): Promis
       useEl.setAttribute('href', isFav ? '#icon-heart' : '#icon-heart-o');
       btn.setAttribute('aria-pressed', String(isFav));
     });
+    return favoriteIds;
   } catch {
     /* silently ignore */
+    return null;
+  } finally {
+    buttons.forEach((button) => {
+      button.dataset.loading = 'false';
+    });
   }
 }
 
 export function initFavoritesClickHandler(options: FavoritesHandlerOptions = {}): void {
-  const resolveApiUrl = options.getApiUrl ?? (() => state.apiUrl);
+  resolveApiUrl =
+    options.getApiUrl ??
+    (() => {
+      const config = document.querySelector<HTMLElement>('#page-config, #favorites-config');
+      return config?.dataset.apiUrl ?? state.apiUrl;
+    });
+  onToggleSuccess = options.onToggleSuccess;
+  if (clickHandlerInitialized) return;
+  clickHandlerInitialized = true;
 
   document.addEventListener('click', async (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>('.favorite-btn');
@@ -77,7 +112,7 @@ export function initFavoritesClickHandler(options: FavoritesHandlerOptions = {})
           u.setAttribute('href', isFavorited ? '#icon-heart-o' : '#icon-heart');
           btn.setAttribute('aria-pressed', String(!isFavorited));
         });
-        options.onToggleSuccess?.(button, isFavorited, auctionId);
+        onToggleSuccess?.(button, isFavorited, auctionId);
         showToast(
           isFavorited ? 'Removed from favorites' : 'Added to favorites',
           isFavorited ? 'info' : 'success'

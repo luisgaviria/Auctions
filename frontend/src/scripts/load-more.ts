@@ -1,9 +1,9 @@
 import { state } from './state';
 import { createCardHTML } from './card';
-import { checkFavoriteStatus } from './favorites';
+import { getFavoriteIds } from './favorites';
 import { appendMapCards } from './map-view';
 import { showToast } from './toast';
-import { filterPastAuctions } from './utils';
+import { createAuctionSkeletonHTML, filterPastAuctions } from './utils';
 import type { AuctionsResponse } from '../types/api';
 
 export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
@@ -13,6 +13,9 @@ export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
   const origText = triggerBtn.textContent ?? 'Load More';
   triggerBtn.textContent = 'Loading…';
   triggerBtn.disabled    = true;
+
+  const grid = document.getElementById('auctions-grid');
+  if (grid) grid.insertAdjacentHTML('beforeend', createAuctionSkeletonHTML(3));
 
   const topLoader = document.getElementById('top-loader');
   if (topLoader) {
@@ -25,14 +28,21 @@ export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
     const response = await fetch(`${state.apiUrl}/auctions?limit=${state.LIMIT}&offset=${state.offset}${searchParam}`);
     if (!response.ok) throw new Error('Server error');
     const data        = await response.json() as AuctionsResponse;
-    const newAuctions = filterPastAuctions(data.auctions);
+    const responseAuctions = data.auctions;
+    const newAuctions = filterPastAuctions(responseAuctions);
+    const favoriteIds = await getFavoriteIds();
 
-    const grid = document.getElementById('auctions-grid');
+    if (grid) {
+      grid.querySelectorAll('[data-auction-skeleton]').forEach((skeleton) => skeleton.remove());
+    }
+
     const newElements: HTMLElement[] = [];
 
     newAuctions.forEach((a) => {
       const temp = document.createElement('div');
-      temp.innerHTML = createCardHTML(a).trim();
+      temp.innerHTML = createCardHTML(a, {
+        favorited: favoriteIds?.has(a.id) ?? false,
+      }).trim();
       const el = temp.firstElementChild as HTMLElement | null;
       if (el && grid) {
         el.style.opacity = '0';
@@ -56,10 +66,10 @@ export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
 
     document.dispatchEvent(new CustomEvent('auctioncardsadded'));
 
-    if (state.mapViewInitialised) appendMapCards(newAuctions);
+    if (state.mapViewInitialised) appendMapCards(newAuctions, favoriteIds);
 
     state.allAuctions = [...state.allAuctions, ...newAuctions];
-    state.offset     += newAuctions.length;
+    state.offset     += responseAuctions.length;
 
     if (newAuctions.length < state.LIMIT) {
       state.hasMore = false;
@@ -69,11 +79,11 @@ export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
       });
     }
 
-    await checkFavoriteStatus();
   } catch {
     showToast('Failed to load more auctions', 'error');
   } finally {
     state.loading = false;
+    grid?.querySelectorAll('[data-auction-skeleton]').forEach((skeleton) => skeleton.remove());
     if (state.hasMore) {
       triggerBtn.textContent = origText;
       triggerBtn.disabled    = false;

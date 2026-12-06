@@ -1,45 +1,42 @@
 ---
 import '../styles/auctionGrid.css';
-import Card from './Card.astro';
+import '../styles/card.css';
 import type { Auction } from '../types/api';
 
 interface Props {
   auctions: Auction[];
   hasMore: boolean;
 }
-const { auctions, hasMore } = Astro.props;
+const { hasMore } = Astro.props;
 ---
 
 <div id="grid-view">
   <div class="card-grid" id="auctions-grid">
-    {auctions.length === 0 ? (
-      <div class="empty-state">
-        <i class="fas fa-search" />
-        <h2>No auctions available</h2>
-        <p>There are currently no auctions listed. Please check back later.</p>
+    {Array.from({ length: 6 }, () => (
+      <div class="auction-card auction-card-skeleton" data-auction-skeleton aria-hidden="true">
+        <div class="card-inner">
+          <div class="card-header">
+            <span class="skeleton skeleton-status"></span>
+            <span class="skeleton skeleton-site"></span>
+          </div>
+          <div class="card-address-block">
+            <span class="skeleton skeleton-address"></span>
+            <span class="skeleton skeleton-location"></span>
+          </div>
+          <div class="card-data-row">
+            {[0, 1, 2].map(() => (
+              <div class="data-cell">
+                <span class="skeleton skeleton-data"></span>
+                <span class="skeleton skeleton-label"></span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="card-research">
+          {[0, 1, 2, 3].map(() => <span class="skeleton skeleton-research"></span>)}
+        </div>
       </div>
-    ) : (
-      auctions.map((auction) => (
-        <Card
-          id={auction.id}
-          link={auction.link}
-          date={auction.date}
-          time={auction.time}
-          address={auction.address}
-          city={auction.city}
-          state={auction.state}
-          status={auction.status}
-          deposit={auction.deposit}
-          siteName={auction.site_name}
-          zillowUrl={auction.zillow_url}
-          streetViewUrl={auction.street_view_url}
-          registryUrl={auction.registry_url}
-          registryDeepLink={auction.registry_deep_link}
-          registryBook={auction.registry_book}
-          registryPage={auction.registry_page}
-        />
-      ))
-    )}
+    ))}
   </div>
   <div class="load-more-wrapper">
     <button

@@ -1,6 +1,6 @@
 import { state } from './state';
 import { createCardHTML } from './card';
-import { checkFavoriteStatus } from './favorites';
+import { getFavoriteIds } from './favorites';
 import type { Component } from 'svelte';
 import type { Auction } from '../types/api';
 
@@ -12,7 +12,7 @@ function setContents(container: HTMLElement | null, html: string): void {
   container.scrollTop = 0;
 }
 
-export function populateMapCards(auctionList: Auction[]): void {
+export function populateMapCards(auctionList: Auction[], favoriteIds: Set<number> | null = null): void {
   const mapList = document.getElementById('map-card-list');
   if (!mapList) return;
 
@@ -21,7 +21,9 @@ export function populateMapCards(auctionList: Auction[]): void {
     return;
   }
 
-  setContents(mapList, auctionList.map((a) => createCardHTML(a)).join(''));
+  setContents(mapList, auctionList.map((a) => createCardHTML(a, {
+    favorited: favoriteIds?.has(a.id) ?? false,
+  })).join(''));
 }
 
 let carouselScrollCleanup: (() => void) | null = null;
@@ -75,7 +77,9 @@ export function showMarkerCarousel(tappedAuction: Auction): void {
   const ordered = [tappedAuction, ...others.slice(0, 9)]; // max 10 slides
 
   track.innerHTML = ordered.map(a =>
-    `<div class="carousel-slide" data-auction-id="${a.id}">${createCardHTML(a)}</div>`
+    `<div class="carousel-slide" data-auction-id="${a.id}">${createCardHTML(a, {
+      favorited: state.favoriteIds?.has(a.id) ?? false,
+    })}</div>`
   ).join('');
 
   // Re-scroll to first slide
@@ -92,11 +96,13 @@ export function hideMarkerCarousel(): void {
   if (carouselScrollCleanup) { carouselScrollCleanup(); carouselScrollCleanup = null; }
 }
 
-export function appendMapCards(newAuctions: Auction[]): void {
+export function appendMapCards(newAuctions: Auction[], favoriteIds: Set<number> | null = null): void {
   const container = document.getElementById('map-card-list');
   if (!container) return;
   const temp = document.createElement('div');
-  temp.innerHTML = newAuctions.map((a) => createCardHTML(a)).join('');
+  temp.innerHTML = newAuctions.map((a) => createCardHTML(a, {
+    favorited: favoriteIds?.has(a.id) ?? false,
+  })).join('');
   while (temp.firstElementChild) container.appendChild(temp.firstElementChild);
 }
 
@@ -147,8 +153,8 @@ export async function setView(showMap: boolean): Promise<void> {
       document.getElementById('toggle-use')?.setAttribute('href', '#icon-th');
       if (label)    label.textContent = 'Grid View';
 
-      populateMapCards(state.currentMapAuctions ?? state.allAuctions);
-      checkFavoriteStatus();
+      const favoriteIds = await getFavoriteIds();
+      populateMapCards(state.currentMapAuctions ?? state.allAuctions, favoriteIds);
       state.mapViewInitialised = true;
 
       const mapBtn = document.getElementById('map-load-more-btn');

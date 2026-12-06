@@ -1,9 +1,9 @@
 import { state } from './state';
 import { createCardHTML } from './card';
-import { checkFavoriteStatus } from './favorites';
+import { getFavoriteIds } from './favorites';
 import { appendMapCards, clearMapCards } from './map-view';
 import { showToast } from './toast';
-import { escapeHtml, filterPastAuctions } from './utils';
+import { createAuctionSkeletonHTML, escapeHtml, filterPastAuctions } from './utils';
 import type { AuctionsResponse } from '../types/api';
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -22,7 +22,7 @@ async function runSearch(query: string): Promise<void> {
     document.getElementById(id) as HTMLButtonElement | null
   );
 
-  if (grid) grid.style.opacity = '0.4';
+  if (grid) grid.innerHTML = createAuctionSkeletonHTML(state.LIMIT >= 3 ? 6 : state.LIMIT);
 
   try {
     const url = state.search
@@ -35,6 +35,7 @@ async function runSearch(query: string): Promise<void> {
     if (activeSearchController !== controller) return;
 
     const auctions = filterPastAuctions(data.auctions);
+    const favoriteIds = await getFavoriteIds();
 
     if (grid) {
       grid.innerHTML = '';
@@ -46,14 +47,16 @@ async function runSearch(query: string): Promise<void> {
       } else {
         auctions.forEach((a) => {
           const tmp = document.createElement('div');
-          tmp.innerHTML = createCardHTML(a).trim();
+          tmp.innerHTML = createCardHTML(a, {
+            favorited: favoriteIds?.has(a.id) ?? false,
+          }).trim();
           if (tmp.firstElementChild) grid.appendChild(tmp.firstElementChild);
         });
       }
     }
 
     state.allAuctions = auctions;
-    state.offset = auctions.length;
+    state.offset = data.auctions.length;
     state.hasMore = auctions.length === state.LIMIT;
 
     loadMoreBtns.forEach((btn) => {
@@ -62,12 +65,15 @@ async function runSearch(query: string): Promise<void> {
 
     if (state.mapViewInitialised) {
       clearMapCards();
-      appendMapCards(auctions);
+      appendMapCards(auctions, favoriteIds);
     }
-
-    await checkFavoriteStatus();
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return;
+    if (grid) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+        <p class="text-secondary">Failed to load auctions. Please try again.</p>
+      </div>`;
+    }
     showToast('Search failed — please try again', 'error');
   } finally {
     if (activeSearchController === controller) {
