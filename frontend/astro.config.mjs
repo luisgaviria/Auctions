@@ -6,6 +6,9 @@ export default defineConfig({
   site: 'https://auctionandcompany.com',
   adapter: vercel(),
   output: 'server',
+  devToolbar: {
+    enabled: process.env.PLAYWRIGHT_TEST !== '1',
+  },
   integrations: [svelte()],
   build: {
     // Inline all CSS into <style> tags in the HTML, eliminating the two

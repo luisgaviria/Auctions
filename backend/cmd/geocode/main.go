@@ -40,7 +40,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	db, err := sql.Open("postgres", dbURL)
+	db, err := sql.Open("postgres", utils.EnsureBinaryParameters(dbURL))
 	if err != nil {
 		log.Fatalf("db open: %v", err)
 	}

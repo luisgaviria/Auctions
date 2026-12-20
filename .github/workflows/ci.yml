@@ -38,7 +38,7 @@ jobs:
         run: go vet ./...
 
       - name: Run unit tests
-        run: go test -v ./...
+        run: go test -race -v ./...
 
       - name: Verify build
         run: go build ./...
@@ -71,3 +71,9 @@ jobs:
 
       - name: Check and build
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        run: npm run test:e2e

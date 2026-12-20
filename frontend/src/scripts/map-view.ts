@@ -96,32 +96,13 @@ export function hideMarkerCarousel(): void {
   if (carouselScrollCleanup) { carouselScrollCleanup(); carouselScrollCleanup = null; }
 }
 
-export function appendMapCards(newAuctions: Auction[], favoriteIds: Set<number> | null = null): void {
-  const container = document.getElementById('map-card-list');
-  if (!container) return;
-  const temp = document.createElement('div');
-  temp.innerHTML = newAuctions.map((a) => createCardHTML(a, {
-    favorited: favoriteIds?.has(a.id) ?? false,
-  })).join('');
-  while (temp.firstElementChild) container.appendChild(temp.firstElementChild);
-}
-
-export function clearMapCards(): void {
-  const container = document.getElementById('map-card-list');
-  if (container) container.innerHTML = '';
-}
-
 // ── Lazy map mount ─────────────────────────────────────────────────────────────
 // Map.svelte + Svelte runtime (~19 KiB) are NOT included in the initial bundle.
 // They are fetched only when the user opens map view for the first time.
-let mapMounted = false;
-
 async function ensureMapMounted(): Promise<void> {
-  if (mapMounted) return;
-  mapMounted = true;
-
   const target = document.getElementById('map-mount');
-  if (!target) return;
+  if (!target || target.dataset.mounted === 'true') return;
+  target.dataset.mounted = 'true';
 
   // Fetch both in parallel — Svelte runtime and the component chunk.
   const [{ mount }, { default: MapSvelte }] = await Promise.all([
@@ -153,12 +134,16 @@ export async function setView(showMap: boolean): Promise<void> {
       document.getElementById('toggle-use')?.setAttribute('href', '#icon-th');
       if (label)    label.textContent = 'Grid View';
 
-      const favoriteIds = await getFavoriteIds();
-      populateMapCards(state.currentMapAuctions ?? state.allAuctions, favoriteIds);
+      if (state.currentMapAuctions) {
+        const favoriteIds = await getFavoriteIds();
+        populateMapCards(state.currentMapAuctions, favoriteIds);
+      } else {
+        const mapList = document.getElementById('map-card-list');
+        if (mapList) {
+          mapList.innerHTML = '<div class="sidebar-loading"><span class="sidebar-spinner" aria-hidden="true"></span>Loading auctions…</div>';
+        }
+      }
       state.mapViewInitialised = true;
-
-      const mapBtn = document.getElementById('map-load-more-btn');
-      if (mapBtn) mapBtn.style.display = state.hasMore ? '' : 'none';
 
       await ensureMapMounted();
       setTimeout(() => {

@@ -8,6 +8,7 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "astro": "astro",
     "format": "prettier --write ."
   },
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@astrojs/compiler": "^3.0.1",
+    "@playwright/test": "^1.66.1",
     "prettier": "^3.5.3",
     "prettier-plugin-astro": "^0.14.1",
     "vitest": "^4.1.11"

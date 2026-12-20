@@ -1,7 +1,6 @@
 import { state } from './state';
 import { createCardHTML } from './card';
 import { getFavoriteIds } from './favorites';
-import { appendMapCards } from './map-view';
 import { showToast } from './toast';
 import { createAuctionSkeletonHTML, filterPastAuctions } from './utils';
 import type { AuctionsResponse } from '../types/api';
@@ -66,17 +65,13 @@ export async function loadMore(triggerBtn: HTMLButtonElement): Promise<void> {
 
     document.dispatchEvent(new CustomEvent('auctioncardsadded'));
 
-    if (state.mapViewInitialised) appendMapCards(newAuctions, favoriteIds);
-
     state.allAuctions = [...state.allAuctions, ...newAuctions];
     state.offset     += responseAuctions.length;
 
     if (newAuctions.length < state.LIMIT) {
       state.hasMore = false;
-      ['load-more-btn', 'map-load-more-btn', 'drawer-load-more-btn'].forEach(id => {
-        const b = document.getElementById(id);
-        if (b) b.style.display = 'none';
-      });
+      const loadMoreBtn = document.getElementById('load-more-btn');
+      if (loadMoreBtn) loadMoreBtn.style.display = 'none';
     }
 
   } catch {

@@ -37,7 +37,7 @@ func main() {
 	// cannot block indefinitely (distinct from the context deadline below).
 	dbURL = withConnectTimeout(dbURL)
 
-	db, err := sql.Open("postgres", dbURL)
+	db, err := sql.Open("postgres", utils.EnsureBinaryParameters(dbURL))
 	if err != nil {
 		log.Fatalf("db open: %v", err)
 	}
