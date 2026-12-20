@@ -1,7 +1,6 @@
 import { state } from './state';
 import { createCardHTML } from './card';
 import { getFavoriteIds } from './favorites';
-import { appendMapCards, clearMapCards } from './map-view';
 import { showToast } from './toast';
 import { createAuctionSkeletonHTML, escapeHtml, filterPastAuctions } from './utils';
 import type { AuctionsResponse } from '../types/api';
@@ -18,9 +17,7 @@ async function runSearch(query: string): Promise<void> {
   state.search = query.trim();
 
   const grid = document.getElementById('auctions-grid');
-  const loadMoreBtns = ['load-more-btn', 'map-load-more-btn', 'drawer-load-more-btn'].map((id) =>
-    document.getElementById(id) as HTMLButtonElement | null
-  );
+  const loadMoreBtn = document.getElementById('load-more-btn') as HTMLButtonElement | null;
 
   if (grid) grid.innerHTML = createAuctionSkeletonHTML(state.LIMIT >= 3 ? 6 : state.LIMIT);
 
@@ -59,14 +56,7 @@ async function runSearch(query: string): Promise<void> {
     state.offset = data.auctions.length;
     state.hasMore = auctions.length === state.LIMIT;
 
-    loadMoreBtns.forEach((btn) => {
-      if (btn) btn.style.display = state.hasMore ? '' : 'none';
-    });
-
-    if (state.mapViewInitialised) {
-      clearMapCards();
-      appendMapCards(auctions, favoriteIds);
-    }
+    if (loadMoreBtn) loadMoreBtn.style.display = state.hasMore ? '' : 'none';
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return;
     if (grid) {

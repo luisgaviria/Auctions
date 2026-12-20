@@ -73,31 +73,21 @@ func scanAuction(scanner rowScanner, extraDest ...interface{}) (models.AuctionMo
 // $1=limit  $2=offset  $3=search pattern (use '%' to match all)
 var selectFilteredAuctions = `
 	SELECT ` + auctionCols + ` FROM auctions
-	WHERE LOWER(status) NOT IN (
-		'cancelled', 'sold', 'removed', 'canceled',
-		'sold back to mortgagee', 'back to mortgagee',
-		'past', '3rd party purchase', 'postponed'
-	)
-	AND (date >= (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date OR date IS NULL)
+	WHERE ` + activeFilter + `
 	AND (address ILIKE $3 OR city ILIKE $3)
 	ORDER BY date ASC NULLS LAST, time ASC NULLS LAST
 	LIMIT $1 OFFSET $2`
 
 // selectAuctionsInBounds returns geocoded auctions within a lat/lng bounding box.
-// lat/lng are stored as text; we cast to float8 for the range check.
 var selectAuctionsInBounds = `
 	SELECT ` + auctionCols + ` FROM auctions
-	WHERE LOWER(status) NOT IN (
-		'cancelled', 'sold', 'removed', 'canceled',
-		'sold back to mortgagee', 'back to mortgagee',
-		'past', '3rd party purchase', 'postponed'
-	)
-	AND (date >= (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date OR date IS NULL)
+	WHERE ` + activeFilter + `
+	AND lat IS NOT NULL AND lng IS NOT NULL
 	AND lat != 0 AND lng != 0
 	AND lat BETWEEN $1 AND $2
 	AND lng BETWEEN $3 AND $4
 	ORDER BY date ASC NULLS LAST, time ASC NULLS LAST
-	LIMIT 200`
+	LIMIT 500`
 
 func (s *AuctionsService) GetAuctions(limit, offset int, search string) ([]byte, int, error) {
 	easternTZ, _ := time.LoadLocation("America/New_York")

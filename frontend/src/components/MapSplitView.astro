@@ -1,28 +1,11 @@
 ---
 import '../styles/mapSplitView.css';
-import type { Auction } from '../types/api';
-
-interface Props {
-  auctions: Auction[];
-  hasMore: boolean;
-  apiUrl: string;
-}
-const { auctions: _auctions, hasMore, apiUrl: _apiUrl } = Astro.props;
 ---
 
 <div id="map-split" class="map-split" style="display:none">
   {/* Desktop left panel */}
   <div class="split-left" id="split-left">
     <div class="split-card-list" id="map-card-list"></div>
-    <div class="split-load-more">
-      <button
-        id="map-load-more-btn"
-        class="btn btn-primary"
-        style={hasMore ? '' : 'display:none'}
-      >
-        Load More
-      </button>
-    </div>
   </div>
 
   {/* Map panel — mounted lazily by map-view.ts on first toggle */}
@@ -49,15 +32,6 @@ const { auctions: _auctions, hasMore, apiUrl: _apiUrl } = Astro.props;
     </button>
     <div class="drawer-body">
       <div class="drawer-card-list" id="drawer-card-list"></div>
-      <div class="drawer-load-more">
-        <button
-          id="drawer-load-more-btn"
-          class="btn btn-primary"
-          style={hasMore ? '' : 'display:none'}
-        >
-          Load More
-        </button>
-      </div>
     </div>
   </div>
 </div>

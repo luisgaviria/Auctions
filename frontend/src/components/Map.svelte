@@ -19,9 +19,6 @@
   // Each entry: { id, marker, lngLat, popup }
   let markers: { id: number; marker: Marker; lngLat: [number, number]; popup: Popup }[] = [];
   let activePopup: Popup | null = null;
-  let hasMoved = false;
-  let searching = false;
-  let currentBounds: { north: number; south: number; east: number; west: number } | null = null;
 
   function validCoord(a: Auction): boolean {
     const lat = parseFloat(a.lat), lng = parseFloat(a.lng);
@@ -113,43 +110,18 @@
     });
   }
 
-  function onUserMoveEnd(): void {
-    if (!map) return;
-    const b = map.getBounds();
-    currentBounds = {
-      north: b.getNorth(),
-      south: b.getSouth(),
-      east:  b.getEast(),
-      west:  b.getWest(),
-    };
-    hasMoved = true;
-  }
+  let destroyed = false;
 
-  async function searchArea(): Promise<void> {
-    if (!currentBounds || searching) return;
-    searching = true;
-    hasMoved = false;
-
-    const { north, south, east, west } = currentBounds;
-    const url = `${apiUrl}/auctions?north=${north}&south=${south}&east=${east}&west=${west}`;
-
+  async function fetchAllMapAuctions(): Promise<Auction[]> {
+    const url = `${apiUrl}/auctions?north=90&south=-90&east=180&west=-180`;
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as AuctionsResponse;
-      const newAuctions = data.auctions;
-
-      renderMarkers(newAuctions);
-
-      mapContainer.dispatchEvent(new CustomEvent('auctionresultschange', {
-        bubbles: true,
-        detail: { auctions: newAuctions },
-      }));
+      return data.auctions;
     } catch (err) {
-      console.error('[Map] bbox search failed:', err);
-      hasMoved = true; // restore button so user can retry
-    } finally {
-      searching = false;
+      console.error('[Map] failed to load all auctions:', err);
+      return auctions;
     }
   }
 
@@ -166,8 +138,21 @@
       mapContainer.addEventListener('resizemap', resolve, { once: true });
     });
 
+    // Fetch all geocoded auctions in parallel with loading MapLibre so the
+    // sidebar and markers populate immediately once ready.
+    const allAuctionsPromise = fetchAllMapAuctions().then((allAuctions) => {
+      if (!destroyed && mapContainer) {
+        mapContainer.dispatchEvent(new CustomEvent('auctionresultschange', {
+          bubbles: true,
+          detail: { auctions: allAuctions },
+        }));
+      }
+      return allAuctions;
+    });
+
     // ── Dynamic import (separate Vite chunk, only fetched on demand) ───────────
     const mapLibrary = (await import('maplibre-gl')).default;
+    if (destroyed) return;
     maplibregl = mapLibrary;
 
     // ── Inject MapLibre CSS lazily ─────────────────────────────────────────────
@@ -207,47 +192,26 @@
     const mapInstance = new mapLibrary.Map({
       container: mapContainer,
       style: mapStyle,
-      center: [-71.0589, 42.3601],
-      zoom: 7,
+      center: [-71.75, 42.15],
+      zoom: 7.5,
       attributionControl: false
     });
     map = mapInstance;
     mapInstance.addControl(new mapLibrary.NavigationControl(), 'top-right');
 
-    mapInstance.on('load', () => {
-      renderMarkers(auctions);
+    mapInstance.on('load', async () => {
+      const allAuctions = await allAuctionsPromise;
+      if (destroyed || !map) return;
 
-      const valid = auctions.filter(validCoord);
-      let didFit = false;
+      renderMarkers(allAuctions);
 
+      const valid = allAuctions.filter(validCoord);
       if (valid.length === 1) {
-        map.flyTo({ center: [parseFloat(valid[0].lng), parseFloat(valid[0].lat)], zoom: 14 });
-        didFit = true;
+        mapInstance.flyTo({ center: [parseFloat(valid[0].lng), parseFloat(valid[0].lat)], zoom: 12 });
       } else if (valid.length > 1) {
         const bounds = new mapLibrary.LngLatBounds();
         valid.forEach(a => bounds.extend([parseFloat(a.lng), parseFloat(a.lat)]));
-        map.fitBounds(bounds, { padding: 60, maxZoom: 14 });
-        didFit = true;
-      }
-
-      // After the initial fit animation settles, auto-search the visible viewport
-      // so the sidebar is populated immediately.  Then register the user-move tracker.
-      function initialSearch() {
-        const b = mapInstance.getBounds();
-        currentBounds = {
-          north: b.getNorth(),
-          south: b.getSouth(),
-          east:  b.getEast(),
-          west:  b.getWest(),
-        };
-        searchArea();
-        mapInstance.on('moveend', onUserMoveEnd);
-      }
-
-      if (didFit) {
-        mapInstance.once('moveend', initialSearch);
-      } else {
-        initialSearch();
+        mapInstance.fitBounds(bounds, { padding: 60, maxZoom: 12 });
       }
     });
 
@@ -290,6 +254,7 @@
   });
 
   onDestroy(() => {
+    destroyed = true;
     clearMarkers();
     if (map) {
       map.remove();
@@ -298,22 +263,4 @@
   });
 </script>
 
-<div bind:this={mapContainer} class="map-container">
-  {#if hasMoved || searching}
-    <button
-      class="search-area-btn"
-      class:loading={searching}
-      on:click={searchArea}
-      disabled={searching}
-      aria-label="Search auctions in this area"
-    >
-      {#if searching}
-        <span class="btn-spinner" aria-hidden="true"></span>
-        Searching…
-      {:else}
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        Search this area
-      {/if}
-    </button>
-  {/if}
-</div>
+<div bind:this={mapContainer} class="map-container"></div>

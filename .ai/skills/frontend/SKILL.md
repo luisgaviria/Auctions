@@ -18,23 +18,25 @@ Use this skill for changes under `frontend/` and for work that changes the brows
 ## Working Procedure
 
 1. Trace the route and data flow before editing: page-level API request, component props/markup, browser script or Svelte component, and its styles. Check the matching Go response shape when changing API data usage.
-2. Keep page rendering in Astro where practical and use client-side code only for interactions. The map is mounted lazily; preserve that behavior so MapLibre does not load for users who stay in grid view.
+2. Keep page rendering in Astro where practical and use client-side code only for interactions. The map is mounted lazily; preserve that behavior so MapLibre does not load for users who stay in grid view. Once Map View opens, `Map.svelte` immediately fetches all geocoded auctions and fits bounds to all markers (no map-view Load More or "Search this area" button).
 3. The auction index serializes initial SSR data and configuration into `#page-config` data attributes; `src/scripts/state.ts` hydrates shared state from that element. Keep attribute names, serialization, and client parsing in sync when changing this contract.
-4. Map/list coordination uses DOM `CustomEvent`s such as `markerclick` and `auctionresultschange`. Preserve event names and detail shapes across the Svelte map and browser scripts, or update both sides together.
+4. Map/list coordination uses DOM `CustomEvent`s such as `resizemap`, `markerclick`, `flytomarker`, and `auctionresultschange`. Preserve event names and detail shapes across the Svelte map and browser scripts, or update both sides together.
 5. Account for `ClientRouter`: browser setup tied only to `DOMContentLoaded` runs on the initial document load, not automatically after every client-side navigation. Use the appropriate Astro lifecycle event or make initialization explicitly safe to rerun, and clean up listeners where needed.
 6. Keep API data handling resilient to absent/null values. Backend auction fields such as dates, deposits, and coordinates are serialized strings; check `models.AuctionJSON` when assumptions about their shape change.
 7. Preserve semantic HTML, accessible labels/keyboard behavior, responsive layouts, and the existing visual system. Keep page/component styles scoped to the feature and avoid broad formatting churn.
-8. Run the frontend build after changes and review the final diff for contract, navigation, and responsive regressions.
+8. Run unit tests, build, and (for UI/map flow changes) E2E tests after changes, and review the final diff for contract, navigation, and responsive regressions.
 
 ## Validation
 
-From `frontend/`:
+From `frontend/` (using Node `>=22.12`, see root `.nvmrc`):
 
 ```sh
+npm test
 npm run build
+npm run test:e2e
 ```
 
-This runs `astro check` and the production build. For interactive changes, also run `npm run dev` and verify the affected flow in a browser at desktop and mobile widths. The package currently has no dedicated test script. `npm run format` formats the entire frontend tree; avoid using it for a narrowly scoped change unless that broad rewrite is intended.
+`npm test` runs Vitest unit tests, `npm run build` runs `astro check` and the production build, and `npm run test:e2e` runs the Playwright browser harness against a deterministic mock API. `npm run format` formats the entire frontend tree; avoid using it for a narrowly scoped change unless that broad rewrite is intended.
 
 ## Configuration Notes
 

@@ -3,14 +3,29 @@ package utils
 import (
 	"database/sql"
 	"log"
+	"strings"
 
 	"backendAuction/migrations"
 	_ "github.com/lib/pq"
 	"github.com/pressly/goose/v3"
 )
 
+// EnsureBinaryParameters appends binary_parameters=yes to a Postgres DSN for lib/pq
+// so Parse+Bind+Execute are pipelined without a mid-query Sync, preventing unnamed
+// prepared statement collisions on PgBouncer/Supavisor transaction poolers (port 6543).
+func EnsureBinaryParameters(dbURL string) string {
+	if strings.Contains(dbURL, "binary_parameters=") {
+		return dbURL
+	}
+	sep := "?"
+	if strings.Contains(dbURL, "?") {
+		sep = "&"
+	}
+	return dbURL + sep + "binary_parameters=yes"
+}
+
 func InitDb(url string) *sql.DB {
-	db, err := sql.Open("postgres", url)
+	db, err := sql.Open("postgres", EnsureBinaryParameters(url))
 	if err != nil {
 		log.Fatal(err)
 		return nil

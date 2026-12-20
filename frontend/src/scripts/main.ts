@@ -9,15 +9,15 @@ import { createCardHTML } from './card';
 let sharedInteractionsInitialized = false;
 
 async function initializeHomePage(): Promise<void> {
-  if (!document.getElementById('page-config')) return;
+  const configEl = document.getElementById('page-config');
+  if (!configEl || configEl.dataset.initialized === 'true') return;
+  configEl.dataset.initialized = 'true';
 
   initState();
   initFavoritesClickHandler();
   initDrawer();
 
   document.getElementById('load-more-btn')
-    ?.addEventListener('click', (e) => loadMore(e.currentTarget as HTMLButtonElement));
-  document.getElementById('map-load-more-btn')
     ?.addEventListener('click', (e) => loadMore(e.currentTarget as HTMLButtonElement));
 
   document.getElementById('view-toggle-btn')
@@ -42,7 +42,7 @@ async function initializeHomePage(): Promise<void> {
     }
   }
 
-  if (state.isMapView) populateMapCards(state.allAuctions, favoriteIds);
+  if (state.isMapView) populateMapCards(state.currentMapAuctions ?? state.allAuctions, favoriteIds);
 
   if (!sharedInteractionsInitialized) {
     sharedInteractionsInitialized = true;
@@ -74,7 +74,7 @@ async function initializeHomePage(): Promise<void> {
     }
 
     const card = document.querySelector<HTMLElement>(
-      `.map-trigger-card[data-auction-id="${id}"]`
+      `#map-card-list .map-trigger-card[data-auction-id="${id}"]`
     );
     if (!card) return;
     setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 10);
@@ -88,15 +88,13 @@ async function initializeHomePage(): Promise<void> {
   document.getElementById('carousel-close')?.addEventListener('click', hideMarkerCarousel);
   document.getElementById('split-right')?.addEventListener('closemarkercarousel', hideMarkerCarousel);
 
-  // Bbox search results → refresh sidebar cards.
+  // All map auctions loaded → refresh sidebar cards.
   document.getElementById('split-right')?.addEventListener('auctionresultschange', async (e: Event) => {
     const detail = (e as CustomEvent<AuctionResultsChangedDetail>).detail;
     const newAuctions: Auction[] = detail?.auctions ?? [];
     state.currentMapAuctions = newAuctions;
     const favoriteIds = await getFavoriteIds();
     populateMapCards(newAuctions, favoriteIds);
-    const mapBtn = document.getElementById('map-load-more-btn');
-    if (mapBtn) mapBtn.style.display = 'none';
   });
 }
 

@@ -10,6 +10,9 @@ type AstroTestTransformOptions = NonNullable<Parameters<typeof compileAstro>[1]>
 };
 
 export default defineConfig({
+  test: {
+    exclude: ['tests/e2e/**', 'node_modules/**'],
+  },
   plugins: [
     {
       name: 'astro-test-transform',
